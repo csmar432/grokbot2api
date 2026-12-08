@@ -4,6 +4,11 @@ Dim sh, fso, root, dataDir, port, nodeExe, cmd, edgePath, chromePath, url, i, ht
 Set sh = CreateObject("WScript.Shell")
 Set fso = CreateObject("Scripting.FileSystemObject")
 root = fso.GetParentFolderName(WScript.ScriptFullName)
+If Not fso.FileExists(root & "\src\server.mjs") Then
+  Dim parentRoot
+  parentRoot = fso.GetParentFolderName(root)
+  If fso.FileExists(parentRoot & "\src\server.mjs") Then root = parentRoot
+End If
 port = "3010"
 url = "http://127.0.0.1:" & port & "/"
 
@@ -26,7 +31,7 @@ For i = 1 To 60
   On Error Resume Next
   Set http = CreateObject("MSXML2.ServerXMLHTTP.6.0")
   http.setTimeouts 500, 500, 500, 500
-  http.open "GET", "http://127.0.0.1:" & port & "/v1/models", False
+  http.open "GET", "http://127.0.0.1:" & port & "/healthz", False
   http.send
   If Err.Number = 0 And http.status = 200 Then Exit For
   Err.Clear

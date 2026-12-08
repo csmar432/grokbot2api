@@ -170,7 +170,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKUI
         stopOwnedServer()
         let kill = Process()
         kill.executableURL = URL(fileURLWithPath: "/usr/bin/pkill")
-        kill.arguments = ["-f", "grokbot2api/src/server.mjs"]
+        kill.arguments = ["-f", "(grokbot2api|GrokBot Studio\\.app).*/src/server\\.mjs"]
         try? kill.run()
         kill.waitUntilExit()
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
@@ -214,7 +214,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKUI
 
     private func startServerProcess() {
         guard let node = findNodeBinary() else {
-            showSplash(message: "未找到 Node.js，请先安装 Node.js 20+")
+            showSplash(message: "未找到 Node.js，请先安装 Node.js 22.13+")
             return
         }
         let root = appResourcesRoot
@@ -229,11 +229,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKUI
         proc.currentDirectoryURL = URL(fileURLWithPath: root)
         var env = ProcessInfo.processInfo.environment
         env["PATH"] = NSHomeDirectory() + "/.local/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin"
-        env["GROKBOT_DATA_DIR"] = dataDir
-        env["NODE_USE_ENV_PROXY"] = "1"
-        if env["HTTPS_PROXY"] == nil && env["https_proxy"] == nil {
-            env["HTTP_PROXY"] = "http://127.0.0.1:7897"
-            env["HTTPS_PROXY"] = "http://127.0.0.1:7897"
+        if env["GROKBOT_DATA_DIR"] == nil || env["GROKBOT_DATA_DIR"]!.isEmpty {
+            env["GROKBOT_DATA_DIR"] = dataDir
         }
         proc.environment = env
         let logURL = URL(fileURLWithPath: dataDir + "/grokbot2api.log")
@@ -246,19 +243,28 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKUI
             proc.standardError = fh
         }
         proc.standardInput = FileHandle.nullDevice
-        try? proc.run()
-        serverProcess = proc
+        do {
+            try proc.run()
+            serverProcess = proc
+        } catch {
+            showSplash(message: "启动后端失败：\(error.localizedDescription)")
+        }
     }
 
     private func stopOwnedServer() {
         if let p = serverProcess, p.isRunning {
             p.terminate()
+            let deadline = Date().addingTimeInterval(2.0)
+            while p.isRunning && Date() < deadline {
+                Thread.sleep(forTimeInterval: 0.05)
+            }
+            if p.isRunning { kill(p.processIdentifier, SIGKILL) }
         }
         serverProcess = nil
     }
 
     private func checkServerReady(completion: @escaping (Bool) -> Void) {
-        var req = URLRequest(url: URL(string: "http://127.0.0.1:\(port)/v1/models")!)
+        var req = URLRequest(url: URL(string: "http://127.0.0.1:\(port)/healthz")!)
         req.timeoutInterval = 1.0
         localSession.dataTask(with: req) { _, resp, _ in
             let ok = (resp as? HTTPURLResponse)?.statusCode == 200

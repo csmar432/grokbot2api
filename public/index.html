@@ -413,13 +413,13 @@ select { background: #fff; border: 1px solid var(--border-strong); color: var(--
           </div>
           <div class="aparam">
             <div class="aparam-label"><span>上游出站代理（Outbound Proxy）</span></div>
-            <div style="margin-top:8px"><input class="field-in" id="dist-outbound-proxy" placeholder="例如 http://127.0.0.1:7890 或 socks5://127.0.0.1:7891（留空直连）"></div>
-            <div class="aparam-note">支持 HTTP / HTTPS / SOCKS5 代理，保存后即时生效（回环地址自动直连）。</div>
+            <div style="margin-top:8px"><input class="field-in" id="dist-outbound-proxy" placeholder="例如 http://127.0.0.1:7890（Clash 混合端口，留空直连）"></div>
+            <div class="aparam-note">通过 undici ProxyAgent 实时接管全部上游 HTTP/HTTPS 流量，保存后即时生效。</div>
           </div>
           <div class="aparam">
-            <div class="aparam-label"><span>Master API Key（管理与全权限密钥）</span><button class="acopy" id="btn-gen-master">随机生成</button></div>
-            <div style="margin-top:8px"><input class="field-in" id="dist-master-key" placeholder="留空表示本机免鉴权；公网分发强烈建议设置"></div>
-            <div class="aparam-note">子密钥仅能访问 <code>/v1/*</code>，绝无法操作 <code>/admin/*</code> 管理面板。</div>
+            <div class="aparam-label"><span>Master API Key（管理与全权限密钥）</span><span style="display:flex;gap:4px"><button class="acopy" id="btn-gen-master">随机生成</button><button class="acopy" id="btn-clear-master">清除</button></span></div>
+            <div style="margin-top:8px"><input class="field-in" id="dist-master-key" placeholder="留空表示不修改；公网分发强烈建议设置"></div>
+            <div class="aparam-note" id="dist-master-status">当前未设置 Master Key（仅限本机直连管理，公网代理访问管理接口将自动拒绝）。</div>
           </div>
         </div>
         <div style="margin-top:12px;display:flex;justify-content:flex-end">
@@ -588,10 +588,28 @@ $$('#nav button').forEach(b => b.onclick = () => {
 });
 
 function toast(t) { const el = $('#toast'); el.textContent = t; el.style.display = 'block'; clearTimeout(window._tt); window._tt = setTimeout(() => el.style.display = 'none', 3200); }
+async function copyText(val, label) {
+  const s = String(val ?? '');
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      await navigator.clipboard.writeText(s);
+    } else {
+      const ta = document.createElement('textarea');
+      ta.value = s; ta.style.position = 'fixed'; ta.style.opacity = '0';
+      document.body.appendChild(ta); ta.select();
+      document.execCommand('copy'); ta.remove();
+    }
+    toast(label || ('已复制：' + s));
+  } catch {
+    toast('复制失败，请手动选中复制');
+  }
+}
+const jsArg = (s) => esc(JSON.stringify(String(s ?? '')));
 document.addEventListener('click', (e) => {
   const b = e.target.closest('.acopy[data-copy]'); if (!b) return;
-  const v = { base: BASE, origin: base, key: $('#keyinput').value.trim() || 'sk-none', model1: 'grok-bot', model2: 'grok-bot-new', modelOpus: 'claude-opus-5-5' }[b.dataset.copy];
-  navigator.clipboard.writeText(v); toast('已复制：' + v);
+  const effBase = (lastDist?.publicBaseUrl || base).replace(/\/+$/, '');
+  const v = { base: effBase + '/v1', origin: effBase, key: $('#keyinput').value.trim() || 'sk-none', model1: 'grok-bot', model2: 'grok-bot-new', modelOpus: 'claude-opus-5-5' }[b.dataset.copy];
+  copyText(v);
 });
 
 const authHeaders = () => ({ 'content-type': 'application/json', authorization: 'Bearer ' + ($('#keyinput').value.trim() || 'sk-none') });
@@ -622,7 +640,7 @@ $$('#langgroup button').forEach(b => b.onclick = () => {
   renderExample();
 });
 $('#stream-toggle').onchange = renderExample;
-$('#copy-example').onclick = () => { navigator.clipboard.writeText($('#example').textContent); toast('示例已复制'); };
+$('#copy-example').onclick = () => copyText($('#example').textContent, '示例已复制');
 renderExample();
 
 /* ===== accounts ===== */
@@ -674,7 +692,7 @@ function renderAccounts() {
         const pct = Math.min(100, Math.max(0, Number(u.usagePercent || 0)));
         const cls = pct > 80 ? 'bar-bad' : pct > 50 ? 'bar-warn' : 'bar-ok';
         const txtCls = pct > 80 ? 'bad' : pct > 50 ? 'warn' : 'ok';
-        quotaHtml = `<div class="bar-wrap"><span class="${txtCls}" style="font-weight:600">${pct.toFixed(1)}%</span> <span class="dim" style="font-size:11px">${(u.nextResetUtc || '').slice(5, 10)} 重置</span><div class="bar-track"><div class="bar-fill ${cls}" style="width:${pct}%"></div></div></div>`;
+        quotaHtml = `<div class="bar-wrap"><span class="${txtCls}" style="font-weight:600">${pct.toFixed(1)}%</span> <span class="dim" style="font-size:11px">${esc((u.nextResetUtc || '').slice(5, 10))} 重置</span><div class="bar-track"><div class="bar-fill ${cls}" style="width:${pct}%"></div></div></div>`;
       }
     }
     const dm = a.last_probe?.detected_model || '';
@@ -698,10 +716,10 @@ function renderAccounts() {
       <td>${stateHtml}</td>
       <td>${a.requests ?? 0}</td>
       <td><div class="act-row">
-        <button class="btn ghost sm" onclick="acctAction('/admin/account/toggle','${esc(a.email)}')">${a.disabled ? '启用' : '停用'}</button>
-        <button class="btn ghost sm" onclick="probeFpdOne('${esc(a.email)}')">FPD 测模型</button>
-        <button class="btn ghost sm" onclick="acctAction('/admin/account/refresh','${esc(a.email)}')">续签</button>
-        <button class="btn danger sm" onclick="delAcct('${esc(a.email)}')">删</button>
+        <button class="btn ghost sm" onclick="acctAction('/admin/account/toggle',${jsArg(a.email)})">${a.disabled ? '启用' : '停用'}</button>
+        <button class="btn ghost sm" onclick="probeFpdOne(${jsArg(a.email)})">FPD 测模型</button>
+        <button class="btn ghost sm" onclick="acctAction('/admin/account/refresh',${jsArg(a.email)})">续签</button>
+        <button class="btn danger sm" onclick="delAcct(${jsArg(a.email)})">删</button>
       </div></td>
     </tr>`;
   }).join('');
@@ -824,6 +842,7 @@ async function downloadExport(format) {
   try {
     const res = await fetch('/admin/export?format=' + format, { headers: authHeaders() });
     const text = await res.text();
+    if (!res.ok) throw new Error(text.slice(0, 120) || ('HTTP ' + res.status));
     const blob = new Blob([text], { type: format === 'txt' ? 'text/plain;charset=utf-8' : 'application/json;charset=utf-8' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
@@ -1076,6 +1095,15 @@ async function loadDistribution() {
         ? `本机地址：${d.localUrl} ｜ 局域网地址：${d.lanUrl}`
         : `本机地址：${d.localUrl}（未检测到局域网 IPv4）`;
     }
+    if ($('#dist-master-status')) {
+      $('#dist-master-status').textContent = d.hasMasterKey
+        ? `当前已启用 Master Key（${d.masterApiKeyMasked}），公网管理与全权限调用受保护。`
+        : '当前未设置 Master Key（仅限本机直连管理，公网代理访问管理接口将自动拒绝）。';
+    }
+    const effOrigin = (d.publicBaseUrl || base).replace(/\/+$/, '');
+    $('#p-base').textContent = effOrigin + '/v1';
+    $('#p-origin').textContent = effOrigin;
+    $('#p-endpoint').textContent = effOrigin + '/v1/chat/completions';
     renderSubKeys(d.subKeys || []);
     renderProxyTpl();
   } catch {}
@@ -1089,13 +1117,13 @@ function renderSubKeys(list) {
   }
   tb.innerHTML = list.map(k => `<tr>
     <td><b>${esc(k.name)}</b>${k.pinnedModel ? `<span class="badge opus">${esc(k.pinnedModel)}</span>` : ''}</td>
-    <td><code>${esc(k.key.slice(0, 14))}…${esc(k.key.slice(-6))}</code> <button class="acopy" onclick="navigator.clipboard.writeText('${esc(k.key)}');toast('已复制分发子密钥')">复制</button></td>
+    <td><code>${esc(k.key.slice(0, 14))}…${esc(k.key.slice(-6))}</code> <button class="acopy" onclick="copyText(${jsArg(k.key)},'已复制分发子密钥')">复制</button></td>
     <td class="dim">${k.rpmLimit ? k.rpmLimit + ' RPM' : '不限 RPM'} / ${k.dailyQuota ? k.dailyQuota + ' 次/日' : '不限日额'}</td>
     <td>${k.requestsToday || 0} / ${k.requestsTotal || 0}</td>
     <td>${k.enabled !== false ? '<span class="ok">启用中</span>' : '<span class="dim">已停用</span>'}</td>
     <td><div class="act-row">
-      <button class="btn ghost sm" onclick="toggleSubKey('${esc(k.id)}')">${k.enabled !== false ? '停用' : '启用'}</button>
-      <button class="btn danger sm" onclick="delSubKey('${esc(k.id)}')">删</button>
+      <button class="btn ghost sm" onclick="toggleSubKey(${jsArg(k.id)})">${k.enabled !== false ? '停用' : '启用'}</button>
+      <button class="btn danger sm" onclick="delSubKey(${jsArg(k.id)})">删</button>
     </div></td>
   </tr>`).join('');
 }
@@ -1144,8 +1172,15 @@ $$('#proxy-tpl-group button').forEach(b => b.onclick = () => {
   $$('#proxy-tpl-group button').forEach(x => x.setAttribute('aria-pressed', x === b));
   renderProxyTpl();
 });
+if ($('#btn-clear-master')) {
+  $('#btn-clear-master').onclick = async (e) => {
+    if (!confirm('确认清除 Master API Key？（清除后仅本机直连可访问管理面板）')) return;
+    const r = await postJson('/admin/settings', { clearMasterKey: true }, e.target, '清除中');
+    if (r) { $('#dist-master-key').value = ''; $('#keyinput').value = ''; localStorage.removeItem('gb2a_key'); loadDistribution(); }
+  };
+}
 if ($('#btn-copy-ptpl')) {
-  $('#btn-copy-ptpl').onclick = () => { navigator.clipboard.writeText($('#proxy-tpl-code').textContent); toast('反代配置模板已复制'); };
+  $('#btn-copy-ptpl').onclick = () => copyText($('#proxy-tpl-code').textContent, '反代配置模板已复制');
 }
 
 loadStatus(); loadUsage(); loadProbeState(); loadClients(); loadGatewayState(); loadSettings(); loadPresets(); loadDistribution();

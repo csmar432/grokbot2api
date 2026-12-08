@@ -135,7 +135,9 @@ for (const [id, blobs] of Object.entries(accountsIdx.accounts || {})) {
       sub: payload.sub || '',
       access_token: access,
       refresh_token: refresh,
-      access_exp: new Date(Number(payload.exp) * 1000).toISOString(),
+      access_exp: Number.isFinite(Number(payload.exp)) && Number(payload.exp) > 0
+        ? new Date(Number(payload.exp) * 1000).toISOString()
+        : new Date(Date.now() + 30 * 86400e3).toISOString(),
     };
     const file = path.join(outDir, `${(account.email || id).replace(/[^a-z0-9@._-]/gi, '_')}.json`);
     try {

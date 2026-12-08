@@ -5,8 +5,16 @@ import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { DatabaseSync } from 'node:sqlite';
 import { GrokBotEngine } from './engine.mjs';
+
+async function openSqliteReadOnly(dbPath) {
+  try {
+    const { DatabaseSync } = await import('node:sqlite');
+    return new DatabaseSync(dbPath, { readOnly: true });
+  } catch {
+    throw new Error('当前 Node.js 版本不支持内置 node:sqlite（请升级至 Node.js >= 22.13.0）');
+  }
+}
 
 const ROOT = process.env.GROKBOT_DATA_DIR || path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const OUT_DIR = path.join(ROOT, 'accounts');
@@ -66,7 +74,7 @@ export async function importFromNexus({ dbPath = defaultNexusDbPath(), verifyBot
     ORDER BY a.updated_at DESC;
   `;
 
-  const db = new DatabaseSync(dbPath, { readOnly: true });
+  const db = await openSqliteReadOnly(dbPath);
   let rows = [];
   try {
     rows = db.prepare(sql).all();

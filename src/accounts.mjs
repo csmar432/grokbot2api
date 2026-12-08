@@ -65,11 +65,14 @@ export class AccountPool {
       try {
         const data = JSON.parse(fs.readFileSync(file, 'utf8'));
         const prev = previous.find(a => a.file === file);
+        const engine = prev?.engine || new GrokBotEngine(data, undefined, this.engineOpts);
+        engine.account = data;
+        if (this.engineOpts.filesBaseUrl) engine.filesBaseUrl = this.engineOpts.filesBaseUrl;
         loaded.push({
           file,
           data,
-          engine: new GrokBotEngine(data, undefined, this.engineOpts),
-          busy: false,
+          engine,
+          busy: Boolean(prev?.busy),
           ok: prev?.ok ?? null,
           authError: prev?.authError ?? null,
           lastProbe: prev?.lastProbe ?? (data.detected_model ? { detected_model: data.detected_model, at: data.detected_at || null } : null),
@@ -90,7 +93,7 @@ export class AccountPool {
   }
 
   async ensureAuth(acc) {
-    if (isExpiring(acc.data)) {
+    if (isExpiring(acc.data) && acc.data.refresh_token) {
       console.log(`[pool] refreshing ${acc.data.email || acc.data.id}...`);
       await refreshAccount(acc.data, acc.file);
       acc.engine.account = acc.data;
@@ -150,7 +153,7 @@ export class AccountPool {
     return { email, exp: acc.data.access_exp, message: `${email} Token 刷新成功` };
   }
 
-  async addManualAccount({ email, access_token, refresh_token = '', membership = '', machine_id = '', source = 'manual', verify = true }) {
+  async addManualAccount({ email, access_token, refresh_token = '', membership = '', machine_id = '', source = 'manual', verify = true, skipReload = false }) {
     const at = normalizeToken(access_token);
     if (!at || at.split('.').length < 3) throw new Error('access_token 格式无效（支持 3 段 JWT 或 user_xxx%3A%3AeyJ... 会话令牌）');
     let payload = {};
@@ -184,8 +187,10 @@ export class AccountPool {
       if (access.agentId) account.agent_id = access.agentId;
     }
     fs.writeFileSync(file, JSON.stringify(account, null, 2), { mode: 0o600 });
-    this.reload();
-    await this.refreshUsage().catch(() => {});
+    if (!skipReload) {
+      this.reload();
+      await this.refreshUsage().catch(() => {});
+    }
     return { email: resolvedEmail, updated: isUpdate, message: `已${isUpdate ? '更新' : '导入'}账号 ${resolvedEmail}` };
   }
 
@@ -279,7 +284,7 @@ export class AccountPool {
       const batch = items.slice(i, i + 4);
       await Promise.all(batch.map(async (it) => {
         try {
-          const res = await this.addManualAccount({ ...it, verify });
+          const res = await this.addManualAccount({ ...it, verify, skipReload: true });
           if (res.updated) updated.push(res.email);
           else imported.push(res.email);
         } catch (e) {
@@ -287,6 +292,8 @@ export class AccountPool {
         }
       }));
     }
+    this.reload();
+    await this.refreshUsage().catch(() => {});
     return {
       total: items.length,
       imported: imported.length,
@@ -487,13 +494,12 @@ export class AccountPool {
         const idle = candidates.filter(a => !a.busy);
         const free = idle.filter(a => this.usable(a));
         if (free.length) {
-          const fresh = free.filter(a => {
+          const isLowUsage = (a) => {
             const u = (this.usageMap || {})[a.data.email || a.data.id];
             return !u || u.error || (typeof u.usagePercent === 'number' ? u.usagePercent < 90 : true);
-          });
-          const poolBase = fresh.length ? fresh : free;
-          const matched = preferredModel ? poolBase.filter(a => this.matchesPreferredModel(a, preferredModel)) : [];
-          if (preferredModel && strictPin && !matched.length) {
+          };
+          const matchedAll = preferredModel ? free.filter(a => this.matchesPreferredModel(a, preferredModel)) : [];
+          if (preferredModel && strictPin && !matchedAll.length) {
             const anyCandidateMatches = candidates.some(a => this.usable(a) && this.matchesPreferredModel(a, preferredModel));
             if (!anyCandidateMatches) {
               throw new Error(`严格锁定模型 "${preferredModel}"：号池中当前没有匹配且可用的健康账号`);
@@ -503,7 +509,9 @@ export class AccountPool {
             await new Promise(r => setTimeout(r, 1500));
             continue;
           }
-          const pickFrom = matched.length ? matched : poolBase;
+          const base = matchedAll.length ? matchedAll : free;
+          const fresh = base.filter(isLowUsage);
+          const pickFrom = fresh.length ? fresh : base;
           const acc = pickFrom[Math.floor(Math.random() * pickFrom.length)];
           acc.busy = true;
           return acc;
@@ -624,7 +632,7 @@ export class AccountPool {
     const usable = usableList.length;
     const busy = this.accounts.filter(a => a.busy).length;
     const opusCount = usableList.filter(a => /opus/i.test(String(a.lastProbe?.detected_model || a.data.detected_model || ''))).length;
-    const opus55Count = usableList.filter(a => /opus[\s._-]*(5\.5|4\.7|4\.6)/i.test(String(a.lastProbe?.detected_model || a.data.detected_model || ''))).length;
+    const opus55Count = usableList.filter(a => /opus[\s._-]*(5[._-]5|4[._-]7|4[._-]6)/i.test(String(a.lastProbe?.detected_model || a.data.detected_model || ''))).length;
     const scaleTier = usable >= 15 ? 'large' : usable >= 5 ? 'medium' : 'small';
     const advice = scaleTier === 'small'
       ? `当前可用号 ${usable} 个（规模偏小）：Grok Bot 单号受沙盒并发槽位与周额度限制，建议个人高频至少准备 5–10 个号，公网/多人分发建议 15–30+ 个号，以便稳定命中并维持 Opus 5.5 原生路由。`

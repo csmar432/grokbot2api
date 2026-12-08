@@ -198,10 +198,14 @@ export class GrokBotEngine {
     })();
     return {
       next: (timeoutMs) => new Promise((resolve) => {
-        if (queue.length) return resolve(queue.shift());
+        if (queue.length) {
+          const ev = queue.shift();
+          if (ev?.type === 'end') ended = true;
+          return resolve(ev);
+        }
         if (ended) return resolve({ type: 'end', error: null });
         const timer = setTimeout(() => { waiter = null; resolve(null); }, timeoutMs);
-        waiter = (ev) => { clearTimeout(timer); if (ev.type === 'end') ended = true; resolve(ev); };
+        waiter = (ev) => { clearTimeout(timer); if (ev?.type === 'end') ended = true; resolve(ev); };
       }),
       close: () => { try { ctrl.abort(); } catch {} },
     };
@@ -231,7 +235,7 @@ export class GrokBotEngine {
     let lastGen = -1;
     let taskyTurn = false; // task-tier verdict of the latest poll (block-scoped vars below can't cross the loop)
     let liveIdle = null; // authoritative running state from Watch agent_state frames
-    const watch = this.openWatch(); // sync factory; internal failures surface as an 'end' event and we fall back to polling
+    let watch = this.openWatch(); // sync factory; internal failures surface as an 'end' event and we fall back to polling
     while (Date.now() < deadline) {
       let entries = [];
       if (watch) {
@@ -239,8 +243,8 @@ export class GrokBotEngine {
         if (ev === null) entries = []; // tick: still run silence judging below
         else if (ev.type === 'entries') entries = ev.entries;
         else if (ev.type === 'live') { liveIdle = (ev.running === false && ev.composing === false); } // state flag only — never resets the silence clock
-        else if (ev.type === 'turn_failed') { watch.close(); throw new Error(`bot turn failed: ${ev.summary || 'unknown'}`); }
-        else if (ev.type === 'end') { console.log('[watch] stream ended:', ev.error || 'clean'); watch.close(); entries = await this.listEntries(this.agentId).catch(() => null); }
+        else if (ev.type === 'turn_failed') { watch.close(); watch = null; throw new Error(`bot turn failed: ${ev.summary || 'unknown'}`); }
+        else if (ev.type === 'end') { console.log('[watch] stream ended:', ev.error || 'clean'); watch.close(); watch = null; entries = await this.listEntries(this.agentId).catch(() => null); }
       } else {
         await new Promise(r => setTimeout(r, pollMs));
         entries = await this.listEntries(this.agentId).catch(() => null);

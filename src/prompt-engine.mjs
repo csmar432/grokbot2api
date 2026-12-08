@@ -51,11 +51,13 @@ function extractTextAndImages(content) {
       if (!p) continue;
       if ((p.type === 'text' || p.type === 'input_text' || p.type === 'output_text') && p.text) {
         texts.push(String(p.text));
-      } else if (p.type === 'image_url' && p.image_url?.url) {
-        images.push(p.image_url.url);
+      } else if ((p.type === 'image_url' || p.type === 'input_image') && (typeof p.image_url === 'string' || p.image_url?.url)) {
+        images.push(typeof p.image_url === 'string' ? p.image_url : p.image_url.url);
       } else if (p.type === 'image' && p.source?.type === 'base64' && p.source?.data) {
         const mime = p.source.media_type || 'image/png';
         images.push(`data:${mime};base64,${p.source.data}`);
+      } else if (p.type === 'image' && p.source?.type === 'url' && p.source?.url) {
+        images.push(p.source.url);
       } else if (p.type === 'tool_use') {
         texts.push(`[tool_call ${p.name || 'tool'}]: ${JSON.stringify(p.input ?? {})}`);
       } else if (p.type === 'tool_result') {
@@ -141,7 +143,10 @@ export function buildChatPrompt({
     }
     if (role === 'user' && images.length) latestImages = images;
     const cleaned = mode === 'passthrough' ? fullText.trim() : stripHarnessTags(fullText);
-    if (!cleaned) continue;
+    if (!cleaned) {
+      if (role === 'user' && images.length) turns.push({ role, content: 'Please inspect the attached image(s).' });
+      continue;
+    }
     if (mode !== 'passthrough' && isEnvNoise(cleaned)) continue;
     turns.push({ role, content: cleaned });
   }
@@ -249,6 +254,8 @@ export function buildResponsesPrompt({
       if (!item) continue;
       if (typeof item === 'string') {
         mapped.push({ role: 'user', content: item });
+      } else if (item.type === 'function_call') {
+        mapped.push({ role: 'assistant', content: `[tool_call ${item.name || 'tool'}]: ${item.arguments || '{}'}` });
       } else if (item.type === 'function_call_output') {
         mapped.push({ role: 'tool', content: `[tool_result ${item.call_id || ''}]: ${item.output || ''}` });
       } else {

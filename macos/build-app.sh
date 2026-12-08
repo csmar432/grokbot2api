@@ -31,13 +31,14 @@ cp -R "$ROOT/src" "$ROOT/public" "$ROOT/package.json" "$BUILD_APP/Contents/Resou
 if [ -d "$ROOT/node_modules" ]; then
   cp -R "$ROOT/node_modules" "$BUILD_APP/Contents/Resources/app/"
 fi
-if [ -x "$INSTALL_APP/Contents/Resources/node" ]; then
-  cp "$INSTALL_APP/Contents/Resources/node" "$BUILD_APP/Contents/Resources/node"
-else
-  NODE_SRC="$(command -v node || echo "$HOME/.local/bin/node")"
-  if [ -x "$NODE_SRC" ]; then
-    cp -L "$NODE_SRC" "$BUILD_APP/Contents/Resources/node"
-  fi
+NODE_SRC="$(command -v node || echo "$HOME/.local/bin/node")"
+if [ ! -x "$NODE_SRC" ] && [ -x "$INSTALL_APP/Contents/Resources/node" ]; then
+  NODE_SRC="$INSTALL_APP/Contents/Resources/node"
+fi
+if [ -x "$NODE_SRC" ]; then
+  NODE_VER="$("$NODE_SRC" -p "process.versions.node" 2>/dev/null || echo "0.0.0")"
+  echo "  Bundling Node v${NODE_VER} from $NODE_SRC"
+  cp -L "$NODE_SRC" "$BUILD_APP/Contents/Resources/node"
 fi
 
 sign_binary() {
@@ -92,8 +93,6 @@ cat > "$BUILD_APP/Contents/Info.plist" <<PLIST
     <key>NSAllowsLocalNetworking</key>
     <true/>
   </dict>
-  <key>GrokBotProjectRoot</key>
-  <string>${ROOT}</string>
 </dict>
 </plist>
 PLIST

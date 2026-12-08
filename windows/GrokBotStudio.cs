@@ -16,12 +16,20 @@ namespace GrokBotStudio
         private readonly string _rootDir;
         private readonly string _dataDir;
         private readonly int _port;
+        private readonly object _logLock = new object();
         private Process _serverProc;
 
         public TrayApp()
         {
-            _rootDir = AppDomain.CurrentDomain.BaseDirectory.TrimEnd('\\');
-            _dataDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "GrokBot Studio");
+            string exeDir = AppDomain.CurrentDomain.BaseDirectory.TrimEnd('\\');
+            string parentDir = Directory.GetParent(exeDir)?.FullName ?? exeDir;
+            _rootDir = File.Exists(Path.Combine(exeDir, "src", "server.mjs"))
+                ? exeDir
+                : (File.Exists(Path.Combine(parentDir, "src", "server.mjs")) ? parentDir : exeDir);
+            string envData = Environment.GetEnvironmentVariable("GROKBOT_DATA_DIR");
+            _dataDir = !string.IsNullOrWhiteSpace(envData)
+                ? envData
+                : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "GrokBot Studio");
             Directory.CreateDirectory(_dataDir);
 
             int p;
@@ -88,7 +96,7 @@ namespace GrokBotStudio
         {
             try
             {
-                var req = (HttpWebRequest)WebRequest.Create("http://127.0.0.1:" + _port + "/v1/models");
+                var req = (HttpWebRequest)WebRequest.Create("http://127.0.0.1:" + _port + "/healthz");
                 req.Proxy = null; // bypass Clash/system proxy for localhost
                 req.Timeout = 1000;
                 using (var resp = (HttpWebResponse)req.GetResponse())
@@ -135,8 +143,8 @@ namespace GrokBotStudio
             {
                 var p = new Process { StartInfo = psi, EnableRaisingEvents = true };
                 string logPath = Path.Combine(_dataDir, "grokbot2api.log");
-                p.OutputDataReceived += (s, e) => { if (e.Data != null) try { File.AppendAllText(logPath, e.Data + "\r\n"); } catch { } };
-                p.ErrorDataReceived += (s, e) => { if (e.Data != null) try { File.AppendAllText(logPath, e.Data + "\r\n"); } catch { } };
+                p.OutputDataReceived += (s, e) => { if (e.Data != null) lock (_logLock) { try { File.AppendAllText(logPath, e.Data + "\r\n"); } catch { } } };
+                p.ErrorDataReceived += (s, e) => { if (e.Data != null) lock (_logLock) { try { File.AppendAllText(logPath, e.Data + "\r\n"); } catch { } } };
                 p.Start();
                 p.BeginOutputReadLine();
                 p.BeginErrorReadLine();

@@ -8,7 +8,7 @@ PID_FILE=".grokbot2api.pid"
 
 NODE_BIN="$(command -v node || true)"
 if [ -z "$NODE_BIN" ]; then
-  echo "[x] 未找到 node，请先安装 Node.js 20+" >&2
+  echo "[x] 未找到 node，请先安装 Node.js 22.13+" >&2
   exit 1
 fi
 
@@ -29,7 +29,11 @@ echo "================================================"
 (
   for _ in $(seq 1 60); do
     if nc -z 127.0.0.1 "$PORT" >/dev/null 2>&1; then
-      open "http://127.0.0.1:${PORT}/" >/dev/null 2>&1 || true
+      if command -v open >/dev/null 2>&1; then
+        open "http://127.0.0.1:${PORT}/" >/dev/null 2>&1 || true
+      elif command -v xdg-open >/dev/null 2>&1; then
+        xdg-open "http://127.0.0.1:${PORT}/" >/dev/null 2>&1 || true
+      fi
       break
     fi
     sleep 0.5

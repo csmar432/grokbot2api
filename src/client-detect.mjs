@@ -4,7 +4,18 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { DatabaseSync } from 'node:sqlite';
+
+let _DatabaseSync = null;
+async function getDatabaseSync() {
+  if (_DatabaseSync) return _DatabaseSync;
+  try {
+    const mod = await import('node:sqlite');
+    _DatabaseSync = mod.DatabaseSync;
+    return _DatabaseSync;
+  } catch {
+    throw new Error('当前 Node.js 版本不支持内置 node:sqlite（需 Node >= 22.13.0）');
+  }
+}
 
 const IS_WIN = process.platform === 'win32';
 const HOME = os.homedir();
@@ -78,6 +89,19 @@ function findDesktopApp(kind) {
     for (const p of winMap[kind] || []) if (fs.existsSync(p)) return p;
     return null;
   }
+  if (process.platform === 'linux') {
+    const linuxBins = {
+      cursor: ['grok-build', 'cursor'],
+      vscode: ['code', 'code-insiders'],
+      cherry: ['cherry-studio', 'CherryStudio'],
+      chatbox: ['chatbox'],
+    };
+    for (const b of linuxBins[kind] || []) {
+      const found = which(b);
+      if (found) return found;
+    }
+    return null;
+  }
   const macMap = {
     cursor: ['Grok Build.app', 'Cursor.app'],
     vscode: ['Visual Studio Code.app'],
@@ -94,10 +118,12 @@ function findDesktopApp(kind) {
   return null;
 }
 
-function readCursorAppUser() {
-  if (!fs.existsSync(CURSOR_DB)) return null;
+async function readCursorAppUser() {
+  const dbPath = resolveIdeDb();
+  if (!fs.existsSync(dbPath)) return null;
   try {
-    const db = new DatabaseSync(CURSOR_DB, { readOnly: true });
+    const DatabaseSync = await getDatabaseSync();
+    const db = new DatabaseSync(dbPath, { readOnly: true });
     try {
       const row = db.prepare('SELECT value FROM ItemTable WHERE key = ?').get(CURSOR_APP_USER_KEY);
       return row?.value ? JSON.parse(row.value) : null;
@@ -105,26 +131,29 @@ function readCursorAppUser() {
   } catch { return null; }
 }
 
-function writeCursorAppUser(obj) {
-  const db = new DatabaseSync(CURSOR_DB);
+async function writeCursorAppUser(obj) {
+  const dbPath = resolveIdeDb();
+  const DatabaseSync = await getDatabaseSync();
+  const db = new DatabaseSync(dbPath);
   try {
     db.prepare('UPDATE ItemTable SET value = ? WHERE key = ?').run(JSON.stringify(obj), CURSOR_APP_USER_KEY);
   } finally { db.close(); }
 }
 
-export function detectLocalClients(port = 3010) {
+export async function detectLocalClients(port = 3010) {
   const origin = `http://127.0.0.1:${port}`;
   const baseV1 = `${origin}/v1`;
   const clients = [];
 
-  // 1. Cursor IDE
+  // 1. Grok Build / Cursor IDE
+  const cursorDb = resolveIdeDb();
   const cursorPath = findDesktopApp('cursor');
-  const hasCursor = Boolean(cursorPath || fs.existsSync(CURSOR_DB));
+  const hasCursor = Boolean(cursorPath || fs.existsSync(cursorDb));
   let curConnected = false;
   let curTarget = '';
-  const curUser = readCursorAppUser();
+  const curUser = await readCursorAppUser();
   if (curUser) {
-    curTarget = curUser.openAIBaseUrl || 'Cursor 官方默认';
+    curTarget = curUser.openAIBaseUrl || '官方默认';
     curConnected = Boolean(curUser.useOpenAIKey && String(curUser.openAIBaseUrl || '').includes(`127.0.0.1:${port}`));
   }
   clients.push({
@@ -132,10 +161,10 @@ export function detectLocalClients(port = 3010) {
     name: 'Grok Build / Cursor IDE',
     protocol: 'OpenAI /v1/chat/completions',
     installed: hasCursor,
-    path: cursorPath || (fs.existsSync(CURSOR_DB) ? CURSOR_DB : ''),
+    path: cursorPath || (fs.existsSync(cursorDb) ? cursorDb : ''),
     connected: curConnected,
     currentTarget: curTarget,
-    canAutoApply: fs.existsSync(CURSOR_DB),
+    canAutoApply: fs.existsSync(cursorDb),
     hasBackup: fs.existsSync(CURSOR_BAK_JSON),
     note: '双品牌自动择优 state.vscdb，原子修改 openAIBaseUrl / availableAPIKeyModels（关闭即还原）',
   });
@@ -295,14 +324,14 @@ export function detectLocalClients(port = 3010) {
   return { origin, baseV1, clients };
 }
 
-export function applyClientConfig(id, port = 3010, apiKey = 'sk-none') {
+export async function applyClientConfig(id, port = 3010, apiKey = 'sk-none') {
   const origin = `http://127.0.0.1:${port}`;
   const baseV1 = `${origin}/v1`;
   const key = apiKey || 'sk-none';
 
   if (id === 'cursor') {
-    const curUser = readCursorAppUser();
-    if (!curUser) throw new Error('未找到 Cursor state.vscdb，请确认已安装并运行过 Cursor');
+    const curUser = await readCursorAppUser();
+    if (!curUser) throw new Error('未找到 Grok Build / Cursor state.vscdb，请确认已安装并运行过客户端');
     fs.mkdirSync(DATA_DIR, { recursive: true });
     if (!fs.existsSync(CURSOR_BAK_JSON)) {
       fs.writeFileSync(CURSOR_BAK_JSON, JSON.stringify({
@@ -315,7 +344,7 @@ export function applyClientConfig(id, port = 3010, apiKey = 'sk-none') {
     curUser.useOpenAIKey = true;
     const prevModels = Array.isArray(curUser.availableAPIKeyModels) ? curUser.availableAPIKeyModels : [];
     curUser.availableAPIKeyModels = [...new Set(['claude-opus-5-5', 'grok-bot-new', 'grok-bot', ...prevModels])];
-    writeCursorAppUser(curUser);
+    await writeCursorAppUser(curUser);
     return { ok: true, message: 'Grok Build / Cursor IDE 已接入本网关（重启后可选 claude-opus-5-5 / grok-bot-new；关闭开关即无损还原）' };
   }
 
@@ -409,24 +438,24 @@ export function applyClientConfig(id, port = 3010, apiKey = 'sk-none') {
   throw new Error(`客户端 ${id} 请使用复制地址手动配置`);
 }
 
-export function restoreClientConfig(id) {
+export async function restoreClientConfig(id) {
   if (id === 'cursor') {
-    const curUser = readCursorAppUser();
-    if (!curUser) throw new Error('未找到 Cursor state.vscdb');
+    const curUser = await readCursorAppUser();
+    if (!curUser) throw new Error('未找到 Grok Build / Cursor state.vscdb');
     if (fs.existsSync(CURSOR_BAK_JSON)) {
       const bak = JSON.parse(fs.readFileSync(CURSOR_BAK_JSON, 'utf8'));
       curUser.openAIBaseUrl = bak.openAIBaseUrl;
       curUser.useOpenAIKey = bak.useOpenAIKey;
       curUser.availableAPIKeyModels = bak.availableAPIKeyModels;
-      writeCursorAppUser(curUser);
+      await writeCursorAppUser(curUser);
       fs.unlinkSync(CURSOR_BAK_JSON);
     } else {
       curUser.openAIBaseUrl = null;
       curUser.useOpenAIKey = false;
-      curUser.availableAPIKeyModels = (curUser.availableAPIKeyModels || []).filter(m => m !== 'grok-bot-new' && m !== 'grok-bot');
-      writeCursorAppUser(curUser);
+      curUser.availableAPIKeyModels = (curUser.availableAPIKeyModels || []).filter(m => m !== 'claude-opus-5-5' && m !== 'grok-bot-new' && m !== 'grok-bot');
+      await writeCursorAppUser(curUser);
     }
-    return { ok: true, message: '已无损还原 Cursor IDE 原始配置' };
+    return { ok: true, message: '已无损还原 Grok Build / Cursor IDE 原始配置' };
   }
 
   const fileMap = {
