@@ -839,7 +839,7 @@ const server = http.createServer(async (req, res) => {
         usedEmail = acc.data.email || acc.data.id;
         const saved = acc.engine.agentId;
         acc.engine.agentId = scratch.legacyAgentId;
-        try { return await acc.engine.chat(built.prompt, { timeoutMs: 300000, pollMs: 3000, onEntry, images: built.images, taskHint: built.taskHint }); }
+        try { return await acc.engine.chat(built.prompt, { timeoutMs: 300000, pollMs: 2500, onEntry, images: built.images, taskHint: built.taskHint, isScratch: true }); }
         finally { acc.engine.agentId = saved; if (shouldDelete) acc.engine.deleteAgent(scratch.numericId).catch(() => {}); }
       };
 
@@ -911,7 +911,7 @@ const server = http.createServer(async (req, res) => {
           const ccReply = await pool.withScratch(async (acc, scratch) => {
             const saved = acc.engine.agentId;
             acc.engine.agentId = scratch.legacyAgentId;
-            try { return await acc.engine.chat(prompt, { timeoutMs: 300000, pollMs: 3000, onEntry, images: built.images, taskHint: built.taskHint }); }
+            try { return await acc.engine.chat(prompt, { timeoutMs: 300000, pollMs: 2500, onEntry, images: built.images, taskHint: built.taskHint, isScratch: true }); }
             finally { acc.engine.agentId = saved; }
           }, { preferredModel: ccPinModel, strictPin });
           if (!ccStreamed && ccReply) {
@@ -931,7 +931,7 @@ const server = http.createServer(async (req, res) => {
       const reply = await pool.withScratch(async (acc, scratch) => {
         const saved = acc.engine.agentId;
         acc.engine.agentId = scratch.legacyAgentId;
-        try { return await acc.engine.chat(prompt, { timeoutMs: 300000, pollMs: 3000, images: built.images, taskHint: built.taskHint }); }
+        try { return await acc.engine.chat(prompt, { timeoutMs: 300000, pollMs: 2500, images: built.images, taskHint: built.taskHint, isScratch: true }); }
         finally { acc.engine.agentId = saved; }
       }, { preferredModel: ccPinModel, strictPin });
       return json(res, 200, {
@@ -961,7 +961,7 @@ const server = http.createServer(async (req, res) => {
       const reply = await pool.withScratch(async (acc, scratch) => {
         const saved = acc.engine.agentId;
         acc.engine.agentId = scratch.legacyAgentId;
-        try { return await acc.engine.chat(built.prompt, { timeoutMs: 300000, pollMs: 3000, images: built.images, taskHint: built.taskHint }); }
+        try { return await acc.engine.chat(built.prompt, { timeoutMs: 300000, pollMs: 2500, images: built.images, taskHint: built.taskHint, isScratch: true }); }
         finally { acc.engine.agentId = saved; }
       }, { preferredModel: respPinModel, strictPin });
       if (body.stream === true) {

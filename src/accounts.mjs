@@ -75,7 +75,12 @@ export class AccountPool {
           busy: Boolean(prev?.busy),
           ok: prev?.ok ?? null,
           authError: prev?.authError ?? null,
-          lastProbe: prev?.lastProbe ?? (data.detected_model ? { detected_model: data.detected_model, at: data.detected_at || null } : null),
+          lastProbe: prev?.lastProbe ?? (data.detected_model ? {
+            detected_model: data.detected_model,
+            at: data.detected_at || null,
+            confidence: data.detected_confidence ?? null,
+            latency_ms: data.detected_latency_ms ?? null,
+          } : null),
           requests: prev?.requests || 0,
           last_used: prev?.last_used || null,
         });
@@ -435,9 +440,15 @@ export class AccountPool {
     if (freeIdle.length < 2) return null; // always keep >=1 idle headroom for user requests
     const now = Date.now();
     const stale = freeIdle
-      .map(a => ({ a, ts: a.data.detected_at ? new Date(a.data.detected_at).getTime() : 0 }))
-      .filter(x => now - x.ts >= staleMs)
-      .sort((x, y) => x.ts - y.ts);
+      .map(a => {
+        const ts = a.data.detected_at ? new Date(a.data.detected_at).getTime() : 0;
+        const conf = Number(a.data.detected_confidence ?? a.lastProbe?.confidence ?? 0);
+        // Priority: unprobed (0) > low-confidence (<70%) > stalest timestamp
+        const priority = ts === 0 ? 0 : (conf > 0 && conf < 70 ? 1 : 2);
+        return { a, ts, priority };
+      })
+      .filter(x => x.ts === 0 || now - x.ts >= staleMs)
+      .sort((x, y) => (x.priority - y.priority) || (x.ts - y.ts));
     return stale[0]?.a || null;
   }
 
@@ -485,6 +496,30 @@ export class AccountPool {
     return Boolean(actual && actual.includes(want));
   }
 
+  /** Weighted routing score: prioritizes Opus 5.5 > Opus 4.7/4.6 > Opus > low usage > high FPD confidence > low latency */
+  scoreAccount(a, preferredModel = '') {
+    const actual = String(a.data.detected_model || a.lastProbe?.detected_model || '').toLowerCase();
+    let score = 0;
+    if (/opus[\s._-]*5[._-]*5/i.test(actual)) score += 60;
+    else if (/opus[\s._-]*(4[._-]*7|4[._-]*6)/i.test(actual)) score += 45;
+    else if (/opus/i.test(actual)) score += 30;
+    else if (preferredModel && this.matchesPreferredModel(a, preferredModel)) score += 25;
+    else if (!actual) score += 5;
+
+    const conf = Number(a.data.detected_confidence ?? a.lastProbe?.confidence ?? 0);
+    if (Number.isFinite(conf) && conf > 0) score += Math.min(15, (conf / 100) * 15);
+
+    const u = (this.usageMap || {})[a.data.email || a.data.id];
+    const pct = (u && !u.error && typeof u.usagePercent === 'number') ? u.usagePercent : 35;
+    score += Math.max(0, 100 - pct) * 0.4;
+
+    const lat = Number(a.data.detected_latency_ms ?? a.lastProbe?.latency_ms ?? 0);
+    if (Number.isFinite(lat) && lat > 0) score -= Math.min(10, lat / 2500);
+
+    // Light jitter so multiple equally healthy Opus 5.5 accounts share load smoothly
+    return score + Math.random() * 6;
+  }
+
   async acquire(timeoutMs = 120000, exclude = new Set(), preferredModel = '', strictPin = false) {
     const t0 = Date.now();
     this.userWaiters++;
@@ -512,7 +547,10 @@ export class AccountPool {
           const base = matchedAll.length ? matchedAll : free;
           const fresh = base.filter(isLowUsage);
           const pickFrom = fresh.length ? fresh : base;
-          const acc = pickFrom[Math.floor(Math.random() * pickFrom.length)];
+          const ranked = pickFrom
+            .map(a => ({ a, s: this.scoreAccount(a, preferredModel) }))
+            .sort((x, y) => y.s - x.s);
+          const acc = ranked[0].a;
           acc.busy = true;
           return acc;
         }
@@ -622,8 +660,18 @@ export class AccountPool {
     if (!acc) return;
     acc.data.detected_model = detectedModel;
     acc.data.detected_at = new Date().toISOString();
+    const pctMatch = String(detectedModel || '').match(/([0-9]+(?:\.[0-9]+)?)%/);
+    const conf = pctMatch ? Number(pctMatch[1]) : (probeInfo.confidence ?? null);
+    if (Number.isFinite(conf)) acc.data.detected_confidence = conf;
+    if (Number.isFinite(Number(probeInfo.latency_ms))) acc.data.detected_latency_ms = Number(probeInfo.latency_ms);
     try { fs.writeFileSync(acc.file, JSON.stringify(acc.data, null, 2), { mode: 0o600 }); } catch {}
-    acc.lastProbe = { ...(acc.lastProbe || {}), ...probeInfo, detected_model: detectedModel, at: acc.data.detected_at };
+    acc.lastProbe = {
+      ...(acc.lastProbe || {}),
+      ...probeInfo,
+      confidence: acc.data.detected_confidence ?? null,
+      detected_model: detectedModel,
+      at: acc.data.detected_at,
+    };
   }
 
   poolMetrics() {

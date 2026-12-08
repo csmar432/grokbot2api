@@ -113,6 +113,59 @@ function shouldAddAttachmentHint(text, hasSystemOrMultiTurn) {
   return null;
 }
 
+const DEFAULT_MAX_CONTEXT_CHARS = Math.max(8000, Number(process.env.GROKBOT_MAX_CONTEXT_CHARS || 96000));
+
+/**
+ * Smart long-context budgeter:
+ * Always preserves the first user goal turn (for coherence) + the latest turn verbatim,
+ * and packs as many recent turns as fit within `budgetChars`, trimming middle turns cleanly.
+ */
+function budgetTurns(turns, budgetChars) {
+  const fmtTurn = (m) => `[${m.role}]\n${m.content}`;
+  const full = turns.map(fmtTurn).join('\n\n');
+  if (full.length <= budgetChars || turns.length <= 2) {
+    return { text: full, trimmedCount: 0 };
+  }
+  const last = turns[turns.length - 1];
+  const lastStr = fmtTurn(last);
+  let remaining = budgetChars - lastStr.length - 120;
+  if (remaining <= 0) {
+    return { text: lastStr.slice(-budgetChars), trimmedCount: turns.length - 1 };
+  }
+
+  // Keep the first user turn (original goal) if it fits within 20% of budget
+  const firstIdx = turns.findIndex(m => m.role === 'user');
+  let headStr = '';
+  let headUsedIdx = -1;
+  if (firstIdx >= 0 && firstIdx < turns.length - 1) {
+    const cand = fmtTurn(turns[firstIdx]);
+    if (cand.length <= Math.min(remaining * 0.25, 4000)) {
+      headStr = cand;
+      headUsedIdx = firstIdx;
+      remaining -= cand.length + 4;
+    }
+  }
+
+  // Pack most recent middle turns backwards until budget is full
+  const tail = [];
+  let keptMiddle = 0;
+  for (let i = turns.length - 2; i > headUsedIdx; i--) {
+    const s = fmtTurn(turns[i]);
+    if (s.length + 2 > remaining) break;
+    tail.unshift(s);
+    remaining -= s.length + 2;
+    keptMiddle++;
+  }
+
+  const totalKept = 1 + (headUsedIdx >= 0 ? 1 : 0) + keptMiddle;
+  const trimmedCount = Math.max(0, turns.length - totalKept);
+  const parts = [];
+  if (headStr) parts.push(headStr);
+  if (trimmedCount > 0) parts.push(`[context_trimmed: ${trimmedCount} earlier turn(s) omitted to preserve latency & coherence]`);
+  parts.push(...tail, lastStr);
+  return { text: parts.join('\n\n'), trimmedCount };
+}
+
 /**
  * Assemble prompt for OpenAI /v1/chat/completions
  */
@@ -123,6 +176,7 @@ export function buildChatPrompt({
   globalSystemPrompt = '',
   fresh = true,
   preserveMultiTurn = true,
+  maxContextChars = DEFAULT_MAX_CONTEXT_CHARS,
 } = {}) {
   const callerSystems = [];
   const turns = [];
@@ -170,18 +224,23 @@ export function buildChatPrompt({
   }
 
   let finalPrompt = '';
+  let trimmedTurns = 0;
+  const prefixBlock = blocks.join('\n\n');
+  const historyBudget = Math.max(4000, maxContextChars - prefixBlock.length - 64);
+
   if (isSingleSimpleTurn && !blocks.length) {
     finalPrompt = lastUser;
   } else if (isSingleSimpleTurn && blocks.length) {
-    finalPrompt = `${blocks.join('\n\n')}\n\n${lastUser}`;
+    finalPrompt = `${prefixBlock}\n\n${lastUser}`;
   } else if (preserveMultiTurn || !fresh) {
-    const history = turns.map(m => `[${m.role}]\n${m.content}`).join('\n\n');
+    const budgeted = budgetTurns(turns, historyBudget);
+    trimmedTurns = budgeted.trimmedCount;
     finalPrompt = blocks.length
-      ? `${blocks.join('\n\n')}\n\n${history}`
-      : history;
+      ? `${prefixBlock}\n\n${budgeted.text}`
+      : budgeted.text;
   } else {
     finalPrompt = blocks.length
-      ? `${blocks.join('\n\n')}\n\n${lastUser}`
+      ? `${prefixBlock}\n\n${lastUser}`
       : lastUser;
   }
 
@@ -201,6 +260,7 @@ export function buildChatPrompt({
     taskHint,
     cleanTurns: turns,
     hasSystem: Boolean(systemText),
+    trimmedTurns,
   };
 }
 

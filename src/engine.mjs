@@ -211,18 +211,21 @@ export class GrokBotEngine {
     };
   }
 
-  async chat(text, { timeoutMs = 300000, pollMs = 3000, onEntry, images = [], taskHint } = {}) {
+  async chat(text, { timeoutMs = 300000, pollMs = 2500, onEntry, images = [], taskHint, isScratch = false } = {}) {
     const turnOf = (id) => Number((/^t(\d+)[su]/.exec(id || '') || [])[1] || 0);
     const t0 = Date.now();
-    const before = await this.listEntries(this.agentId).catch(() => []);
+    // Fresh scratch agents start at turn 0; skipping pre-flight listEntries saves 1 full RTT on TTFT
+    const before = isScratch ? [] : await this.listEntries(this.agentId).catch(() => []);
     const maxTurn = before.reduce((m, j) => Math.max(m, turnOf(j.id)), 0);
-    // freshly created agents need a cold-start window; retry the send while the backend refuses with agent-unavailable
+    // freshly created agents need a cold-start window; fast ramp retry cuts cold-start wait
     let sent = null;
+    const retryDelays = [800, 1000, 1200, 1500, 2000];
     for (let i = 0; i < 30; i++) {
       sent = await this.send(text, null, images || []);
       if (sent.dispatched || sent.refusal !== 'agent-unavailable') break;
       if (i === 0 || i % 5 === 4) console.log(`[chat] send refused (agent-unavailable), retry ${i + 1}/30`);
-      await new Promise(r => setTimeout(r, 3000));
+      const delay = retryDelays[Math.min(i, retryDelays.length - 1)] || 2500;
+      await new Promise(r => setTimeout(r, delay));
     }
     const { workflowId } = sent;
     // segment match: timestamp-based primarily (scratch agents share turn 0 with their intro),
@@ -239,7 +242,7 @@ export class GrokBotEngine {
     while (Date.now() < deadline) {
       let entries = [];
       if (watch) {
-        const ev = await watch.next(3000);
+        const ev = await watch.next(1500);
         if (ev === null) entries = []; // tick: still run silence judging below
         else if (ev.type === 'entries') entries = ev.entries;
         else if (ev.type === 'live') { liveIdle = (ev.running === false && ev.composing === false); } // state flag only — never resets the silence clock
@@ -283,7 +286,7 @@ export class GrokBotEngine {
       // non-working opener drops to 25s — enough for real tasks to emit their next segment
       // (observed max silent-work gap ~26s... covered by working-word matches), short enough that
       // keyword false positives ("你会创建图片吗" answered instantly) don't stall for a minute.
-      const tier = working ? 60000 : ((taskHint || taskLike || sessionTask) ? 25000 : (singleShort ? 2000 : 5000));
+      const tier = working ? 60000 : ((taskHint || taskLike || sessionTask) ? 25000 : (singleShort ? 1400 : 4500));
       // live agent state is the authoritative idle signal, but bots go briefly idle between the
       // opener and tool calls — only trust it when the opener didn't say "working on it"
       const quietNeed = looksDone ? 4000 : (liveIdle === true && !working ? 6000 : tier);
@@ -330,7 +333,14 @@ export class GrokBotEngine {
     const crypto = await import('node:crypto');
     const r = await fetch(`${this.backend}/aiserver.v1.GrokBotService/CreateGrokBotTemporalAgent`, {
       method: 'POST', headers: { ...this.headers(), 'content-type': 'application/json', 'accept-encoding': 'identity', 'x-request-id': crypto.randomUUID() },
-      body: JSON.stringify({ agentId: crypto.randomUUID(), legacyAgentId: crypto.randomUUID(), name, title: name }),
+      body: JSON.stringify({
+        agentId: crypto.randomUUID(),
+        legacyAgentId: crypto.randomUUID(),
+        name,
+        title: name,
+        introductionSuppressed: true,
+        createdAutomatically: true,
+      }),
     });
     if (r.status !== 200) throw new Error(`CreateGrokBotTemporalAgent -> ${r.status}: ${(await r.text()).slice(0, 160)}`);
     const j = await r.json();
