@@ -1,0 +1,33 @@
+﻿====================================================
+  GrokBot Studio (Windows 完备版) 使用说明
+====================================================
+
+【前置要求】
+- Windows 10 / 11 (x64)
+- 已安装 Node.js 22+（https://nodejs.org/，安装后重启终端即可；已内置 node:sqlite 与 lmfpd 81 模型库，无需安装其他依赖）
+
+【两种启动方式（任选其一）】
+1. 推荐（原生托盘 EXE，带图标常驻右下角）：
+   - 首次双击「编译原生EXE.bat」（调用 Windows 自带 .NET 编译器，2 秒生成 GrokBotStudio.exe）
+   - 以后直接双击「GrokBotStudio.exe」即可在任务栏托盘常驻并打开独立软件窗口！
+
+2. 免编译直接启动（零黑窗独立窗口）：
+   - 直接双击「启动-GrokBotStudio.vbs」即可无黑窗启动后台并打开独立应用窗口。
+   - 停止服务可双击「停止-GrokBotStudio.bat」。
+
+【完整功能（与 macOS 版 100% 一致）】
+- 对话 Agent：多会话本地工作台、实时流式输出、跨轮记忆/独立无记忆切换。
+- 账号池：
+  - 一键从本机 Cursor 导入（读取 %APPDATA%\Cursor\User\globalStorage\state.vscdb）
+  - 一键从本机 Grok Bot 客户端收割（DPAPI + AES-256-GCM 解密 %APPDATA%\Grok Bot）
+  - 批量导入（JSON / TXT 文件上传或粘贴）与一键导出备份、清理失效、单号启停与刷新。
+- 循环探测：
+  - 内置 lmfpd 81 模型官方参考库，支持单号精准 FPD 探测与逐号并发探测，每个号显示真实底层模型。
+  - 默认零干扰后台轻巡检（遇用户对话自动让路）。
+- 本机接入：
+  - 自动探测本机 Cursor、Claude Code、Codex CLI、DSH、VS Code (Continue)、OpenCode、Aider，带 .grokbot.bak 自动备份的独立开关。
+- 全局配置：
+  - 全局锁定底层模型（软锁定 / 严格锁定，防官方模型漂移）、外部 API 网关开关与巡检频率设置。
+
+【数据存储位置】
+%APPDATA%\GrokBot Studio\（含 accounts\ 账号池、settings.json 全局配置与日志）

@@ -45,7 +45,7 @@ export class GrokBotEngine {
       'content-type': 'application/proto',
       'accept-encoding': 'gzip',
       'x-cursor-checksum': CHECKSUM_PREFIX + mid,
-      'x-cursor-client-os': 'win32',
+      'x-cursor-client-os': process.platform === 'darwin' ? 'darwin' : 'win32',
       'x-cursor-client-source': 'sand-desktop',
       'x-cursor-client-type': 'sand',
       'x-cursor-client-version': '0.70.2',
@@ -386,13 +386,29 @@ export class GrokBotEngine {
     if (r.status !== 200) throw new Error(`ListGrokBotAgents -> ${r.status}`);
     const d = await r.json();
     const agents = d.agents || [];
-    const def = agents.find(a => a.kind === 'GROK_BOT_AGENT_KIND_AGENT' && a.name === 'Grok Bot') || agents.find(a => a.kind === 'GROK_BOT_AGENT_KIND_AGENT');
-    if (!def?.legacyAgentId) throw new Error('no chat agent found in ListGrokBotAgents');
+    let def = agents.find(a => a.kind === 'GROK_BOT_AGENT_KIND_AGENT' && a.name === 'Grok Bot') || agents.find(a => a.kind === 'GROK_BOT_AGENT_KIND_AGENT');
+    if (!def?.legacyAgentId) {
+      const created = await this.createAgent('Grok Bot');
+      def = { name: 'Grok Bot', legacyAgentId: created.legacyAgentId };
+      console.log(`[engine] auto-created default agent: Grok Bot (${created.legacyAgentId})`);
+    }
     this.agentId = def.legacyAgentId;
     this.account.agent_id = this.agentId; this.account.session_id = this.agentId; // keep legacy field in sync
     if (accountFile) { const fs = await import('node:fs'); fs.writeFileSync(accountFile, JSON.stringify(this.account, null, 2)); }
-    console.log(`[engine] agent discovered: ${def.name} (${this.agentId})`);
+    console.log(`[engine] agent ready: ${def.name} (${this.agentId})`);
     return this.agentId;
+  }
+
+  /** lightweight Bot permission check (200 on ListGrokBotAgents without forcing agent creation) */
+  async checkBotAccess() {
+    const r = await fetch(`${this.backend}/aiserver.v1.GrokBotService/ListGrokBotAgents`, {
+      method: 'POST', headers: { ...this.headers(), 'content-type': 'application/json', 'accept-encoding': 'identity' }, body: '{}',
+    });
+    if (r.status !== 200) throw new Error(`ListGrokBotAgents -> ${r.status}`);
+    const d = await r.json();
+    const agents = d.agents || [];
+    const def = agents.find(a => a.kind === 'GROK_BOT_AGENT_KIND_AGENT' && a.name === 'Grok Bot') || agents.find(a => a.kind === 'GROK_BOT_AGENT_KIND_AGENT');
+    return { ok: true, agentId: def?.legacyAgentId || null, agentCount: agents.length };
   }
 
   async verifyToken() {

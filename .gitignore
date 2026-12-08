@@ -1,8 +1,18 @@
-# credentials (tokens, machine-id) — NEVER commit
+# Credentials, tokens & runtime settings — NEVER commit
 accounts/
-# generated attachment files served via /files
+settings.json
+*.db
+*.sqlite
+
+# Generated attachment files & logs
 files/
-# logs & scratch
 *.log
+.grokbot2api.pid
 sailboat-test.html
+
+# Dependencies & build artifacts
 node_modules/
+dist/
+GrokBot Studio.app/
+macos/AppIcon.iconset/
+.DS_Store

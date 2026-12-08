@@ -3,10 +3,15 @@
   "version": "0.1.0",
   "description": "Grok Bot (api2.cursor.sh) to OpenAI-compatible API gateway. Pure HTTP, zero dependencies.",
   "type": "module",
-  "engines": { "node": ">=20" },
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
     "harvest": "node src/harvester.mjs",
     "start": "node src/server.mjs",
     "refresh": "node src/refresh-all.mjs"
+  },
+  "dependencies": {
+    "lmfpd": "^0.0.1796327400986"
   }
 }

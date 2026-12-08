@@ -3,259 +3,566 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>grokbot2api</title>
+<title>GrokBot Studio — 多账号号池 & 循环探测网关</title>
 <style>
 :root {
-  --bg: #F5F7F5; --card: #FFFFFF; --border: #E3E8E3; --border-strong: #CBD5CD;
-  --text: #16241C; --text-2: #5C6B62; --text-3: #8A978E;
-  --sidebar: #0E2A1D; --sidebar-line: rgba(255,255,255,.08);
-  --brand: #166534; --brand-strong: #14532D; --brand-soft: #E8F3EC; --brand-softer: #F2F8F4;
-  --ok: #16A34A; --ok-soft: #E7F4EC; --warn: #B45309; --warn-soft: #FBF0DE;
-  --danger: #DC2626; --danger-soft: #FBEAE8; --gray-soft: #EEF1EE;
-  --radius-lg: 16px; --radius-md: 10px;
-  --shadow-card: 0 1px 2px rgba(16,24,20,.04), 0 8px 24px rgba(16,24,20,.05);
-  --mono: "IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, "Courier New", monospace;
+  --bg: #F4F6F5; --card: #FFFFFF; --border: #E2E8E4; --border-strong: #C9D4CD;
+  --text: #15231B; --text-2: #526258; --text-3: #839289;
+  --sidebar: #0D2318; --sidebar-line: rgba(255,255,255,.08);
+  --brand: #166534; --brand-strong: #14532D; --brand-soft: #E6F4EB; --brand-softer: #F2F9F4;
+  --ok: #16A34A; --ok-soft: #E7F6EC; --warn: #B45309; --warn-soft: #FEF3C7;
+  --danger: #DC2626; --danger-soft: #FEE2E2; --purple: #6D28D9; --purple-soft: #EDE9FE;
+  --blue: #1D4ED8; --blue-soft: #DBEAFE; --gray-soft: #EEF2EF;
+  --radius-lg: 14px; --radius-md: 10px;
+  --shadow-card: 0 1px 2px rgba(16,24,20,.04), 0 6px 20px rgba(16,24,20,.04);
+  --mono: "SF Mono", "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
 }
 * { box-sizing: border-box; margin: 0; padding: 0; }
-body { font-family: -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif; background: var(--bg); color: var(--text); font-size: 14px; }
+body { font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Segoe UI", sans-serif; background: var(--bg); color: var(--text); font-size: 13.5px; -webkit-font-smoothing: antialiased; }
 .app { display: flex; min-height: 100vh; }
-.sidebar { width: 232px; flex: 0 0 232px; background: var(--sidebar); color: #D7E4DC; display: flex; flex-direction: column; padding: 20px 14px 16px; position: sticky; top: 0; height: 100vh; }
-.brand { display: flex; align-items: center; gap: 10px; padding: 2px 10px 16px; border-bottom: 1px solid var(--sidebar-line); margin-bottom: 14px; }
+.sidebar { width: 224px; flex: 0 0 224px; background: var(--sidebar); color: #D7E4DC; display: flex; flex-direction: column; padding: 18px 12px 14px; position: sticky; top: 0; height: 100vh; user-select: none; }
+.brand { display: flex; align-items: center; gap: 10px; padding: 4px 10px 16px; border-bottom: 1px solid var(--sidebar-line); margin-bottom: 12px; }
 .brand .dot { width: 9px; height: 9px; border-radius: 50%; background: #4ADE80; box-shadow: 0 0 8px #4ADE80; flex: 0 0 9px; }
-.brand b { font-size: 15px; color: #EDF5EF; letter-spacing: -0.2px; }
-.brand span { font-size: 11px; color: #6E8878; display: block; margin-top: 1px; }
-.side-nav { display: flex; flex-direction: column; gap: 4px; }
-.side-nav .nav-label { padding: 8px 10px 6px; text-transform: uppercase; font-size: 10.5px; letter-spacing: .8px; color: #6E8878; }
-.side-nav button { display: flex; align-items: center; gap: 10px; width: 100%; border: none; border-radius: var(--radius-md); background: transparent; color: #B9CCBF; font-size: 14px; padding: 10px 12px; cursor: pointer; text-align: left; transition: background .15s, color .15s; font-family: inherit; }
-.side-nav button svg { width: 17px; height: 17px; flex: 0 0 17px; opacity: .85; }
+.brand b { font-size: 15px; color: #F0F7F2; letter-spacing: -0.2px; }
+.brand span { font-size: 11px; color: #718D7C; display: block; margin-top: 1px; }
+.side-nav { display: flex; flex-direction: column; gap: 3px; }
+.side-nav .nav-label { padding: 10px 10px 4px; text-transform: uppercase; font-size: 10px; letter-spacing: .8px; color: #6B8575; }
+.side-nav button { display: flex; align-items: center; gap: 10px; width: 100%; border: none; border-radius: var(--radius-md); background: transparent; color: #B9CCBF; font-size: 13.5px; padding: 9px 11px; cursor: pointer; text-align: left; transition: background .15s, color .15s; font-family: inherit; }
+.side-nav button svg { width: 16px; height: 16px; flex: 0 0 16px; opacity: .85; }
 .side-nav button:hover { background: rgba(255,255,255,.06); color: #EDF5EF; }
-.side-nav button[aria-pressed="true"] { background: rgba(74,222,128,.12); color: #EDF5EF; font-weight: 600; }
+.side-nav button[aria-pressed="true"] { background: rgba(74,222,128,.14); color: #F0F7F2; font-weight: 600; }
 .side-nav button[aria-pressed="true"] svg { opacity: 1; color: #4ADE80; }
-.sidebar-foot { margin-top: auto; border-top: 1px solid var(--sidebar-line); padding: 14px 8px 2px; }
-.sidebar-foot .service { display: flex; align-items: center; gap: 7px; font-size: 12px; color: #B9CCBF; }
-.sidebar-foot .service .dot { width: 7px; height: 7px; border-radius: 50%; background: #4ADE80; }
-.sidebar-foot .endpoint { font: 11px var(--mono); color: #6E8878; margin: 6px 0 10px; word-break: break-all; }
-.side-key { width: 100%; background: rgba(255,255,255,.06); border: 1px solid var(--sidebar-line); color: #D7E4DC; border-radius: 8px; padding: 7px 10px; font-size: 12px; outline: none; }
-.side-key::placeholder { color: #58705F; }
-.side-key:focus { border-color: rgba(74,222,128,.4); }
-.main { flex: 1; min-width: 0; padding: 28px 32px 20px; max-width: 1280px; }
+.sidebar-foot { margin-top: auto; border-top: 1px solid var(--sidebar-line); padding: 12px 8px 2px; }
+.sidebar-foot .service { display: flex; align-items: center; justify-content: space-between; gap: 7px; font-size: 12px; color: #B9CCBF; }
+.sidebar-foot .service-l { display: flex; align-items: center; gap: 7px; }
+.sidebar-foot .service .dot { width: 7px; height: 7px; border-radius: 50%; background: #4ADE80; transition: .2s; }
+.sidebar-foot .service .dot.off { background: #64748B; }
+.gw-switch { position: relative; width: 32px; height: 18px; border-radius: 99px; background: rgba(255,255,255,.18); border: none; cursor: pointer; transition: .2s; flex: 0 0 32px; }
+.gw-switch.on { background: #22C55E; }
+.gw-switch::after { content: ''; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: #fff; transition: .2s; }
+.gw-switch.on::after { left: 16px; }
+.sidebar-foot .endpoint { font: 11px var(--mono); color: #73907E; margin: 5px 0 9px; word-break: break-all; }
 
-/* ===== 通用卡片 ===== */
-.panel > h1 { font-size: 22px; font-weight: 700; letter-spacing: -0.2px; margin-bottom: 4px; }
-.panel > .sub { color: var(--text-2); font-size: 13px; margin-bottom: 18px; max-width: 640px; }
-.acard { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius-lg); box-shadow: var(--shadow-card); padding: 22px 24px; margin-bottom: 16px; }
-.acard-head { display: flex; gap: 12px; align-items: flex-start; margin-bottom: 16px; }
-.acard-ico { width: 36px; height: 36px; flex: 0 0 36px; border-radius: 10px; background: var(--brand-soft); color: var(--brand); display: flex; align-items: center; justify-content: center; }
-.acard-ico svg { width: 18px; height: 18px; }
-.acard-head h2 { font-size: 16px; font-weight: 650; }
-.acard-head p { color: var(--text-2); font-size: 13px; margin-top: 2px; }
-.acard-head .head-actions { margin-left: auto; display: flex; gap: 8px; align-items: center; }
-.btn { background: var(--brand); color: #fff; border: none; padding: 8px 14px; border-radius: 9px; font-size: 13px; cursor: pointer; transition: .15s; font-family: inherit; }
+/* T3-Code style local Agent Workspace */
+.agent-shell { display: grid; grid-template-columns: 210px 1fr; gap: 14px; height: calc(100vh - 115px); min-height: 520px; }
+.sess-pane { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 12px; display: flex; flex-direction: column; overflow: hidden; }
+.sess-list { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; margin-top: 10px; }
+.sess-item { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 8px 10px; border-radius: 8px; cursor: pointer; font-size: 12.5px; color: var(--text-2); border: 1px solid transparent; }
+.sess-item:hover { background: var(--brand-softer); }
+.sess-item.active { background: var(--brand-soft); color: var(--brand); font-weight: 600; border-color: #BBDFC8; }
+.sess-item .s-del { border: none; background: transparent; color: var(--text-3); cursor: pointer; font-size: 13px; padding: 0 3px; }
+.sess-item .s-del:hover { color: var(--danger); }
+.chat-pane { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 14px 16px; display: flex; flex-direction: column; overflow: hidden; box-shadow: var(--shadow-card); }
+.chat-top { display: flex; align-items: center; gap: 8px; padding-bottom: 10px; border-bottom: 1px solid var(--border); margin-bottom: 10px; flex-wrap: wrap; }
+#chatlog { flex: 1; background: #0D2117; border: 1px solid #1C3A2A; border-radius: var(--radius-md); padding: 16px; overflow-y: auto; font-size: 13.5px; margin-bottom: 10px; height: auto; }
+.side-key { width: 100%; background: rgba(255,255,255,.06); border: 1px solid var(--sidebar-line); color: #D7E4DC; border-radius: 8px; padding: 7px 9px; font-size: 12px; outline: none; }
+.side-key::placeholder { color: #5C7464; }
+.side-key:focus { border-color: rgba(74,222,128,.45); }
+
+.main { flex: 1; min-width: 0; padding: 24px 28px 24px; max-width: 1360px; }
+.panel > h1 { font-size: 21px; font-weight: 700; letter-spacing: -0.2px; margin-bottom: 4px; }
+.panel > .sub { color: var(--text-2); font-size: 13px; margin-bottom: 16px; }
+.acard { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius-lg); box-shadow: var(--shadow-card); padding: 18px 20px; margin-bottom: 14px; }
+.acard-head { display: flex; gap: 12px; align-items: flex-start; margin-bottom: 14px; flex-wrap: wrap; }
+.acard-ico { width: 34px; height: 34px; flex: 0 0 34px; border-radius: 9px; background: var(--brand-soft); color: var(--brand); display: flex; align-items: center; justify-content: center; }
+.acard-ico svg { width: 17px; height: 17px; }
+.acard-head h2 { font-size: 15.5px; font-weight: 650; }
+.acard-head p { color: var(--text-2); font-size: 12.5px; margin-top: 2px; }
+.head-actions { margin-left: auto; display: flex; gap: 7px; align-items: center; flex-wrap: wrap; }
+
+.btn { background: var(--brand); color: #fff; border: none; padding: 7px 13px; border-radius: 8px; font-size: 12.5px; font-weight: 500; cursor: pointer; transition: .15s; font-family: inherit; white-space: nowrap; }
 .btn:hover { background: var(--brand-strong); }
 .btn.ghost { background: var(--card); color: var(--text-2); border: 1px solid var(--border-strong); }
 .btn.ghost:hover { border-color: var(--brand); color: var(--brand); background: var(--brand-softer); }
+.btn.danger { background: var(--danger-soft); color: var(--danger); border: 1px solid #FECACA; }
+.btn.danger:hover { background: #FEE2E2; border-color: var(--danger); }
+.btn.sm { padding: 4px 8px; font-size: 11.5px; border-radius: 6px; }
 .btn:disabled { opacity: .5; cursor: wait; }
-.stats-strip { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 16px; }
-.stat { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 14px 16px; }
-.stat .v { font-size: 24px; font-weight: 700; color: var(--brand); }
-.stat .l { font-size: 12px; color: var(--text-3); margin-top: 2px; }
+
+.stats-strip { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 14px; }
+.stat { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 12px 15px; }
+.stat .v { font-size: 22px; font-weight: 700; color: var(--brand); }
+.stat .l { font-size: 11.5px; color: var(--text-3); margin-top: 2px; }
+
+.toolbar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 12px; }
+.search-in { flex: 1; min-width: 180px; background: #FAFBFA; border: 1px solid var(--border-strong); border-radius: 8px; padding: 7px 11px; font-size: 12.5px; outline: none; font-family: inherit; }
+.search-in:focus { border-color: var(--brand); background: #fff; }
+.pill-group { display: inline-flex; background: var(--gray-soft); padding: 3px; border-radius: 8px; gap: 2px; }
+.pill-group button { border: none; background: transparent; color: var(--text-2); font-size: 12px; padding: 4px 10px; border-radius: 6px; cursor: pointer; font-family: inherit; }
+.pill-group button[aria-pressed="true"] { background: #fff; color: var(--brand); font-weight: 600; box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+
+.badge { display: inline-block; font-size: 10.5px; font-weight: 600; padding: 1.5px 6px; border-radius: 5px; vertical-align: middle; margin-left: 5px; }
+.badge.ultra { background: var(--purple-soft); color: var(--purple); }
+.badge.enterprise { background: var(--blue-soft); color: var(--blue); }
+.badge.pro_plus, .badge.pro { background: var(--ok-soft); color: var(--ok); }
+.badge.src { background: var(--gray-soft); color: var(--text-2); font-weight: 500; }
+.badge.model { background: #E0F2FE; color: #0369A1; font-family: var(--mono); font-size: 10.5px; }
+.badge.opus { background: linear-gradient(135deg, #EDE9FE, #FCE7F3); color: #6D28D9; border: 1px solid #DDD6FE; font-family: var(--mono); font-size: 10.5px; }
+
+.scale-banner { display: flex; gap: 12px; align-items: flex-start; border-radius: var(--radius-lg); padding: 13px 16px; margin-bottom: 14px; border: 1px solid var(--border); font-size: 12.5px; line-height: 1.6; }
+.scale-banner.small { background: linear-gradient(135deg, #FFFBEB, #FEF3C7); border-color: #FCD34D; color: #78350F; }
+.scale-banner.medium { background: linear-gradient(135deg, #EFF6FF, #DBEAFE); border-color: #93C5FD; color: #1E3A8A; }
+.scale-banner.large { background: linear-gradient(135deg, #ECFDF5, #D1FAE5); border-color: #6EE7B7; color: #065F46; }
+.scale-banner b { font-weight: 700; }
+.scale-banner .sb-tag { display: inline-block; font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 99px; background: rgba(255,255,255,.7); margin-right: 6px; }
+.preset-row { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 10px; }
+.preset-chip { border: 1px solid var(--border-strong); background: #fff; color: var(--text-2); border-radius: 99px; padding: 4px 11px; font-size: 11.5px; cursor: pointer; transition: .15s; font-family: inherit; }
+.preset-chip:hover { border-color: var(--brand); color: var(--brand); background: var(--brand-softer); }
+.manual-box.dragover { border-color: var(--brand); background: var(--brand-softer); }
+.field-in { width: 100%; background: #fff; border: 1px solid var(--border-strong); border-radius: 8px; padding: 7px 10px; font-size: 12.5px; font-family: var(--mono); outline: none; color: var(--text); }
+.field-in:focus { border-color: var(--brand); }
+.field-ta { width: 100%; background: #fff; border: 1px solid var(--border-strong); border-radius: 8px; padding: 9px 11px; font-size: 12.5px; font-family: inherit; outline: none; color: var(--text); min-height: 92px; resize: vertical; line-height: 1.55; }
+.field-ta:focus { border-color: var(--brand); }
+
+.bar-wrap { width: 120px; }
+.bar-track { height: 6px; background: #E5ECE7; border-radius: 99px; overflow: hidden; margin-top: 4px; }
+.bar-fill { height: 100%; border-radius: 99px; transition: width .25s; }
+.bar-ok { background: var(--ok); } .bar-warn { background: #D97706; } .bar-bad { background: var(--danger); }
+
+.manual-box { background: #F8FAF8; border: 1px dashed var(--border-strong); border-radius: 10px; padding: 12px 14px; margin-bottom: 12px; display: none; }
+.manual-box.open { display: block; }
+.manual-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }
+.manual-box input, .manual-box textarea { width: 100%; border: 1px solid var(--border-strong); border-radius: 7px; padding: 7px 9px; font-size: 12px; font-family: var(--mono); outline: none; background: #fff; }
+.manual-box textarea { height: 58px; resize: vertical; }
+
 table.t { width: 100%; border-collapse: collapse; }
-table.t th, table.t td { text-align: left; padding: 11px 12px; border-bottom: 1px solid var(--border); vertical-align: top; font-size: 13px; }
-table.t thead th { font-size: 11.5px; font-weight: 600; color: var(--text-3); text-transform: uppercase; letter-spacing: .6px; background: #FAFBFA; }
+table.t th, table.t td { text-align: left; padding: 10px 10px; border-bottom: 1px solid var(--border); vertical-align: middle; font-size: 12.5px; }
+table.t thead th { font-size: 11px; font-weight: 600; color: var(--text-3); text-transform: uppercase; letter-spacing: .5px; background: #FAFBFA; }
 table.t tbody tr:last-child td { border-bottom: none; }
 table.t tbody tr:hover { background: #FAFCFA; }
-code { font-family: var(--mono); font-size: 12px; background: var(--gray-soft); border-radius: 4px; padding: 1px 6px; word-break: break-all; color: #14532D; }
+table.t tbody tr.is-disabled { opacity: .55; }
+code { font-family: var(--mono); font-size: 11.5px; background: var(--gray-soft); border-radius: 4px; padding: 1px 5px; word-break: break-all; color: #14532D; }
 .ok { color: var(--ok); } .warn { color: var(--warn); } .bad { color: var(--danger); } .dim { color: var(--text-3); }
+.act-row { display: flex; gap: 4px; flex-wrap: wrap; }
 
-/* ===== 对话测试 ===== */
-#chatlog { background: #0D2117; border: 1px solid #1C3A2A; border-radius: var(--radius-md); padding: 16px; height: 340px; overflow-y: auto; font-size: 14px; margin-bottom: 12px; }
+/* 对话测试 */
+#chatlog { background: #0D2117; border: 1px solid #1C3A2A; border-radius: var(--radius-md); padding: 14px; height: 340px; overflow-y: auto; font-size: 13.5px; margin-bottom: 10px; }
 .msg { margin-bottom: 10px; line-height: 1.6; white-space: pre-wrap; word-break: break-word; }
 .msg .who { font-size: 11px; color: #6E8878; margin-bottom: 2px; }
-.msg.user { color: #D7E4DC; } .msg.bot { color: #7BD8A0; } .msg.dim { color: #58705F; font-size: 12.5px; }
+.msg.user { color: #D7E4DC; } .msg.bot { color: #7BD8A0; } .msg.dim { color: #58705F; font-size: 12px; }
 .chatbar { display: flex; gap: 8px; }
-.chatbar input { flex: 1; background: #fff; border: 1px solid var(--border-strong); color: var(--text); padding: 10px 14px; border-radius: 9px; font-size: 14px; outline: none; font-family: inherit; }
-.chatbar input:focus { border-color: var(--brand); box-shadow: 0 0 0 3px rgba(22,101,52,.12); }
-.chatbar select { background: #fff; border: 1px solid var(--border-strong); color: var(--text); border-radius: 9px; padding: 8px 10px; font: 12.5px var(--mono); outline: none; cursor: pointer; }
+.chatbar input { flex: 1; background: #fff; border: 1px solid var(--border-strong); color: var(--text); padding: 9px 13px; border-radius: 9px; font-size: 13.5px; outline: none; font-family: inherit; }
+.chatbar input:focus { border-color: var(--brand); }
+select { background: #fff; border: 1px solid var(--border-strong); color: var(--text); border-radius: 8px; padding: 6px 9px; font: 12px var(--mono); outline: none; cursor: pointer; }
 
-/* ===== 接入文档 ===== */
-.aparams { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
-.aparam { border: 1px solid var(--border); border-radius: var(--radius-md); padding: 13px 14px; background: #FBFCFB; min-width: 0; }
+/* 接入文档 */
+.aparams { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.aparam { border: 1px solid var(--border); border-radius: var(--radius-md); padding: 12px 13px; background: #FBFCFB; min-width: 0; }
 .aparam.aparam-wide { grid-column: 1 / -1; }
 .aparam-label { font-size: 12px; color: var(--text-2); font-weight: 600; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
-.aparam-value { font-family: var(--mono); font-size: 13px; color: var(--text); margin-top: 6px; word-break: break-all; }
-.aparam-note { font-size: 12px; color: var(--text-3); margin-top: 6px; line-height: 1.6; }
-.acopy { border: 1px solid var(--border); background: var(--card); color: var(--text-2); border-radius: 7px; font-size: 11.5px; padding: 3px 10px; cursor: pointer; white-space: nowrap; transition: all .15s; flex: 0 0 auto; font-family: inherit; }
-.acopy:hover { border-color: var(--brand); color: var(--brand); background: var(--brand-softer); }
-.alang-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 4px 0 14px; }
-.alang-group { display: flex; gap: 4px; background: var(--gray-soft); padding: 3px; border-radius: var(--radius-md); }
-.alang-group button { border: none; border-radius: 8px; background: transparent; color: var(--text-2); font-size: 12.5px; padding: 6px 12px; cursor: pointer; transition: all .15s; font-family: inherit; }
-.alang-group button[aria-pressed="true"] { background: var(--card); color: var(--brand); font-weight: 600; box-shadow: 0 1px 3px rgba(16,24,20,.1); }
-.astream-toggle { display: inline-flex; align-items: center; gap: 7px; font-size: 13px; color: var(--text-2); cursor: pointer; margin-left: 4px; }
-.astream-toggle input { accent-color: var(--brand); width: 15px; height: 15px; cursor: pointer; }
-.aexample { white-space: pre-wrap; overflow-wrap: anywhere; background: #0D2117; border: 1px solid #1C3A2A; color: #C9E8D4; padding: 18px 20px; border-radius: var(--radius-md); font: 12.5px/1.75 var(--mono); }
-.aexample-note { font-size: 12px; color: var(--text-3); margin-top: 8px; }
-table.access-table { width: 100%; border-collapse: collapse; margin-top: 4px; }
-table.access-table th, table.access-table td { text-align: left; padding: 11px 12px; border-bottom: 1px solid var(--border); vertical-align: top; font-size: 13px; }
-table.access-table thead th { font-size: 11.5px; font-weight: 600; color: var(--text-3); text-transform: uppercase; letter-spacing: .6px; background: #FAFBFA; }
-table.access-table tbody tr:last-child td { border-bottom: none; }
-table.access-table tbody tr:hover { background: #FAFCFA; }
-.anote { border-left: 3px solid var(--brand); background: var(--brand-softer); color: #315E43; border-radius: 0 var(--radius-md) var(--radius-md) 0; padding: 10px 14px; font-size: 12.5px; margin-top: 14px; line-height: 1.7; }
-@media (max-width: 980px) { .app { flex-direction: column; } .sidebar { width: 100%; flex: none; height: auto; position: static; padding: 12px 14px; } .side-nav { flex-direction: row; } .side-nav .nav-label, .sidebar-foot { display: none; } .main { padding: 18px 16px; } .aparams { grid-template-columns: 1fr 1fr; } }
-@media (max-width: 640px) { .aparams, .stats-strip { grid-template-columns: 1fr; } .acard { padding: 16px; } }
-#toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); background: #14532D; color: #fff; padding: 10px 22px; border-radius: 10px; font-size: 13px; display: none; box-shadow: 0 24px 60px rgba(10,32,21,.28); z-index: 9; }
+.aparam-value { font-family: var(--mono); font-size: 12.5px; color: var(--text); margin-top: 5px; word-break: break-all; }
+.aparam-note { font-size: 11.5px; color: var(--text-3); margin-top: 5px; line-height: 1.55; }
+.acopy { border: 1px solid var(--border); background: var(--card); color: var(--text-2); border-radius: 6px; font-size: 11px; padding: 2px 9px; cursor: pointer; font-family: inherit; }
+.acopy:hover { border-color: var(--brand); color: var(--brand); }
+.alang-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 4px 0 12px; }
+.alang-group { display: flex; gap: 3px; background: var(--gray-soft); padding: 3px; border-radius: 8px; }
+.alang-group button { border: none; border-radius: 6px; background: transparent; color: var(--text-2); font-size: 12px; padding: 5px 10px; cursor: pointer; font-family: inherit; }
+.alang-group button[aria-pressed="true"] { background: var(--card); color: var(--brand); font-weight: 600; box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+.astream-toggle { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--text-2); cursor: pointer; }
+.aexample { white-space: pre-wrap; overflow-wrap: anywhere; background: #0D2117; border: 1px solid #1C3A2A; color: #C9E8D4; padding: 15px 17px; border-radius: var(--radius-md); font: 12px/1.7 var(--mono); }
+
+@media (max-width: 960px) { .app { flex-direction: column; } .sidebar { width: 100%; flex: none; height: auto; position: static; } .side-nav { flex-direction: row; flex-wrap: wrap; } .side-nav .nav-label, .sidebar-foot { display: none; } .stats-strip { grid-template-columns: repeat(2, 1fr); } .aparams { grid-template-columns: 1fr; } }
+#toast { position: fixed; bottom: 22px; left: 50%; transform: translateX(-50%); background: #14532D; color: #fff; padding: 9px 20px; border-radius: 9px; font-size: 12.5px; display: none; box-shadow: 0 16px 40px rgba(10,32,21,.28); z-index: 99; max-width: 85vw; }
 </style>
 </head>
 <body>
 <div class="app">
   <aside class="sidebar">
-    <div class="brand"><span class="dot"></span><div><b>grokbot2api</b><span>Grok Bot → OpenAI API</span></div></div>
+    <div class="brand"><span class="dot"></span><div><b>GrokBot Studio</b><span>多账号号池 & 循环探测</span></div></div>
     <nav class="side-nav" id="nav">
-      <div class="nav-label">管理</div>
-      <button data-panel="accounts" aria-pressed="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>账号池</button>
-      <button data-panel="chat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></svg>对话测试</button>
-      <div class="nav-label">接入</div>
-      <button data-panel="docs"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>接入文档</button>
+      <div class="nav-label">工作台</div>
+      <button data-panel="chat" aria-pressed="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></svg>对话 Agent</button>
+      <div class="nav-label">号池治理</div>
+      <button data-panel="accounts"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>账号池</button>
+      <button data-panel="probe"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg>循环探测</button>
+      <div class="nav-label">外部接入</div>
+      <button data-panel="docs"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>本机接入</button>
+      <button data-panel="dist"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>公网分发</button>
+      <button data-panel="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>提示词 & 配置</button>
     </nav>
     <div class="sidebar-foot">
-      <div class="service"><span class="dot"></span>服务运行中</div>
+      <div class="service">
+        <span class="service-l"><span class="dot" id="gw-dot"></span><span id="gw-label">外部网关：开启</span></span>
+        <button class="gw-switch on" id="gw-toggle" title="开关外部 /v1/* API 网关（不影响本机对话 Agent）"></button>
+      </div>
       <div class="endpoint" id="side-endpoint"></div>
       <input class="side-key" id="keyinput" type="text" placeholder="API Key（开启鉴权才需要）">
     </div>
   </aside>
 
   <main class="main">
-    <!-- ===== 账号池 ===== -->
-    <section class="panel" id="panel-accounts">
+    <!-- ===== 1. 账号池 ===== -->
+    <section class="panel" id="panel-accounts" hidden>
       <h1>账号池</h1>
-      <p class="sub">Grok Bot 账号凭证与使用状态。添加账号：打开 Grok Bot 客户端 → 设置中添加账号登录 → 点「从本机收割账号」。Token 临期自动续签。</p>
-      <div class="stats-strip">
-        <div class="stat"><div class="v" id="st-accounts">–</div><div class="l">账号数</div></div>
-        <div class="stat"><div class="v" id="st-idle">–</div><div class="l">空闲账号</div></div>
+      <p class="sub">支持从本机 Nexus、Grok Build / Cursor、Grok Bot 客户端及多格式 Token 批量导入；自动过滤 401/403 无权限账号，优先调度低用量与 Opus 5.5 账号。</p>
+
+      <div class="scale-banner medium" id="pool-scale-banner">
+        <div>
+          <span class="sb-tag" id="pool-scale-tag">号池规模评估</span>
+          <b id="pool-scale-title">正在评估号池规模与 Opus 5.5 路由能力…</b>
+          <div id="pool-scale-advice" style="margin-top:3px">Grok Bot 反代对号池规模有一定要求：单号并发受沙盒槽位与周额度制约，个人高频建议 5–10+ 号，公网分发建议 15–30+ 号，以稳定维持 Opus 5.5 原生调用水平。</div>
+        </div>
+      </div>
+
+      <div class="stats-strip" style="grid-template-columns:repeat(5,1fr)">
+        <div class="stat"><div class="v" id="st-accounts">–</div><div class="l">总账号数</div></div>
+        <div class="stat"><div class="v" id="st-idle">–</div><div class="l">可用调度中</div></div>
+        <div class="stat"><div class="v" id="st-opus" style="color:var(--purple)">–</div><div class="l">Opus 命中号</div></div>
+        <div class="stat"><div class="v" id="st-bad">–</div><div class="l">停用 / 失效</div></div>
         <div class="stat"><div class="v" id="st-reqs">–</div><div class="l">累计请求</div></div>
       </div>
+
       <div class="acard">
         <div class="acard-head">
-          <span class="acard-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></span>
-          <div><h2>账号列表</h2><p>同机所有账号共享一个 machine-id（实测服务端接受）。</p></div>
+          <span class="acard-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></span>
+          <div><h2>多源导入与号池控制</h2><p>自动识别 WorkOS Session (<code>user_xxx%3A%3AeyJ...</code>)、Nexus 导出包、JSON/CSV 与裸 JWT，支持单号启停与续签。</p></div>
           <div class="head-actions">
-            <button class="btn ghost" id="btn-refresh">一键刷新全部 Token</button>
-            <button class="btn" id="btn-harvest">从本机收割账号</button>
+            <button class="btn ghost" id="btn-reload-pool">刷新</button>
+            <button class="btn" id="btn-import-nexus">从 Nexus 导入</button>
+            <button class="btn ghost" id="btn-import-cursor">从 Grok Build / Cursor 导入</button>
+            <button class="btn ghost" id="btn-harvest">从 Grok Bot 收割</button>
+            <button class="btn ghost" id="btn-manual-toggle">批量 / 文件导入</button>
+            <button class="btn ghost" id="btn-export-json">导出 JSON</button>
+            <button class="btn ghost" id="btn-export-txt">导出 TXT</button>
+            <button class="btn ghost" id="btn-prune">清理失效</button>
+            <button class="btn ghost" id="btn-refresh">全部续签</button>
           </div>
         </div>
+
+        <div class="manual-box" id="manual-box">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;gap:8px;flex-wrap:wrap">
+            <span style="font-size:12px;color:var(--text-2);font-weight:600">批量 / 拖放文件导入（支持 Nexus JSON、<code>email----user_xxx%3A%3AeyJ...</code>、<code>email----JWT----rt</code>、CSV/TSV 或裸 JWT）</span>
+            <label class="btn ghost sm" style="cursor:pointer">选择 JSON / TXT / CSV 文件<input type="file" id="batch-file" accept=".json,.txt,.csv" style="display:none"></label>
+          </div>
+          <textarea id="batch-raw" style="height:104px" placeholder="直接粘贴多行 Token / JSON，或把 .json / .txt 文件拖放到此框内…"></textarea>
+          <div style="display:flex;gap:10px;margin-top:8px;align-items:center;flex-wrap:wrap">
+            <label class="astream-toggle"><input type="checkbox" id="batch-verify" checked> 导入前校验 Bot 权限与额度（取消勾选可极速批量导入）</label>
+            <button class="btn" id="btn-batch-submit" style="margin-left:auto">开始导入</button>
+          </div>
+        </div>
+
+        <div class="toolbar">
+          <input class="search-in" id="search-in" placeholder="搜索邮箱、套餐或来源…">
+          <div class="pill-group" id="filter-group">
+            <button data-filter="all" aria-pressed="true">全部</button>
+            <button data-filter="active" aria-pressed="false">调度中</button>
+            <button data-filter="disabled" aria-pressed="false">已停用</button>
+            <button data-filter="bad" aria-pressed="false">失效</button>
+          </div>
+        </div>
+
         <table class="t">
-          <thead><tr><th>账号</th><th>Token 到期</th><th>本周额度</th><th>状态</th><th>请求数</th><th>最近使用</th><th>对话 Agent</th></tr></thead>
-          <tbody id="accrows"><tr><td colspan="7" class="dim">加载中…</td></tr></tbody>
+          <thead><tr><th>账号 / 套餐 / 来源</th><th>Bot 本周额度</th><th>实测底层模型</th><th>状态</th><th>请求数</th><th>操作</th></tr></thead>
+          <tbody id="accrows"><tr><td colspan="6" class="dim">加载中…</td></tr></tbody>
         </table>
       </div>
     </section>
 
-    <!-- ===== 对话测试 ===== -->
-    <section class="panel" id="panel-chat" hidden>
-      <h1>对话测试</h1>
-      <p class="sub">与外部客户端走完全相同的链路（/v1/chat/completions）。生成类任务约 30~130 秒，流式有心跳不会中断。</p>
+    <!-- ===== 2. 循环探测 ===== -->
+    <section class="panel" id="panel-probe" hidden>
+      <h1>循环探测 & 模型真身识别</h1>
+      <p class="sub">定时巡检号池健康状态，或一键执行「探测模型真身」，实时确认每个账号实际输出的底层模型名称、工具能力与响应延迟。</p>
+
       <div class="acard">
         <div class="acard-head">
-          <span class="acard-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></svg></span>
-          <div><h2>在线测试</h2><p>发送测试请求会消耗 Grok Bot 账号额度。</p></div>
-          <div class="head-actions"><select id="testaccount"><option value="">账号：自动</option></select><select id="testmodel"><option value="grok-bot">grok-bot</option><option value="grok-bot-new" selected>grok-bot-new</option></select></div>
+          <span class="acard-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg></span>
+          <div><h2>循环探测控制台</h2><p id="loop-meta">自动循环巡检：未开启</p></div>
+          <div class="head-actions">
+            <select id="loop-interval">
+              <option value="0">自动循环：关闭</option>
+              <option value="300">每 5 分钟轻巡检</option>
+              <option value="600" selected>每 10 分钟轻巡检（推荐）</option>
+              <option value="1800">每 30 分钟轻巡检</option>
+            </select>
+            <button class="btn ghost" id="btn-probe-health">全池健康巡检</button>
+            <button class="btn" id="btn-probe-fpd-all">逐号 FPD 探测全部账号</button>
+            <button class="btn ghost" id="btn-probe-fpd">全池高精度 FPD (3采样)</button>
+            <button class="btn ghost" id="btn-probe-fruit">满血推理水果题</button>
+          </div>
         </div>
-        <div id="chatlog"><div class="msg dim">选择模型后发送消息。grok-bot 带记忆；grok-bot-new 每次独立对话。</div></div>
-        <div class="chatbar">
-          <input type="text" id="chatinput" placeholder="输入消息，回车发送…" autocomplete="off">
-          <button class="btn" id="btn-send">发送</button>
+        <div id="fpd-card" style="display:none;background:#F2F9F4;border:1px solid #BBDFC8;border-radius:10px;padding:12px 14px;margin-bottom:12px"></div>
+        <table class="t">
+          <thead><tr><th>时间</th><th>探测类型</th><th>账号</th><th>状态 / 延迟</th><th>识别出的底层模型</th><th>回复摘要 / 错误</th></tr></thead>
+          <tbody id="probelogs"><tr><td colspan="6" class="dim">暂无探测记录，点击上方按钮开始探测。</td></tr></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ===== 3. 对话 Agent（默认首页） ===== -->
+    <section class="panel" id="panel-chat">
+      <div style="display:flex;align-items:baseline;justify-content:space-between;margin-bottom:12px">
+        <div><h1 style="font-size:20px;font-weight:700">对话 Agent</h1><p class="sub" style="margin:2px 0 0">本机多会话 Agent 工作台（实时流式输出，底层直连满血 Claude Opus / Grok Bot 沙箱）。</p></div>
+      </div>
+      <div class="agent-shell">
+        <div class="sess-pane">
+          <button class="btn" id="btn-new-sess" style="width:100%">+ 新建对话</button>
+          <div class="sess-list" id="sess-list"></div>
+        </div>
+        <div class="chat-pane">
+          <div class="chat-top">
+            <select id="testaccount"><option value="">账号：自动调度</option></select>
+            <select id="pinmodel"><option value="">底层模型：自动</option></select>
+            <select id="testmodel">
+              <option value="claude-opus-5-5" selected>claude-opus-5-5（Opus 5.5 原生保真）</option>
+              <option value="grok-bot-new">grok-bot-new（独立无记忆）</option>
+              <option value="grok-bot">grok-bot（跨轮记忆）</option>
+            </select>
+            <button class="btn ghost sm" id="q-model" style="margin-left:auto">快捷：测模型真身</button>
+            <button class="btn ghost sm" id="btn-clear-chat">清空当前</button>
+          </div>
+          <div id="chatlog"></div>
+          <div class="chatbar">
+            <input type="text" id="chatinput" placeholder="输入指令或问题，回车发送（支持联网、代码、生图与文件附件）…" autocomplete="off">
+            <button class="btn" id="btn-send">发送</button>
+          </div>
         </div>
       </div>
     </section>
 
-    <!-- ===== 接入文档 ===== -->
+    <!-- ===== 4. 接入文档 ===== -->
     <section class="panel" id="panel-docs" hidden>
-      <header style="margin-bottom: 20px;">
-        <h1 style="font-size: 22px; font-weight: 700; letter-spacing: -0.2px;">接入文档</h1>
-        <p style="color: var(--text-2); margin-top: 4px; max-width: 640px;">将 Grok Bot 接入支持自定义 OpenAI 接口的客户端，例如 Cherry Studio、Chatbox、DeepSeek Harness。管理接口仅监听本机，请勿暴露到公网。</p>
-      </header>
+      <h1>本机客户端探测 & 一键接入</h1>
+      <p class="sub">自动扫描本机已安装的 Claude Code (CC)、Codex CLI、DeepSeek Harness (dsh)、Cursor、Cherry Studio 等程序，支持安全备份后一键自动接入与一键还原。</p>
 
-      <section class="acard">
-        <div class="acard-head"><span class="acard-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg></span>
-          <div><h2>客户端接入参数</h2><p>在客户端的「自定义 Provider / 模型服务」设置中填入以下参数。</p></div></div>
+      <div class="acard">
+        <div class="acard-head">
+          <span class="acard-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 17l6-6-6-6"/><path d="M12 19h8"/></svg></span>
+          <div><h2>本机已探测到的 AI 客户端</h2><p>写入前自动创建 <code>.grokbot.bak</code> 备份，随时可一键还原原配置。</p></div>
+          <div class="head-actions"><button class="btn ghost" id="btn-scan-clients">重新扫描本机</button></div>
+        </div>
+        <table class="t">
+          <thead><tr><th>客户端</th><th>协议</th><th>检测状态</th><th>当前指向 / 路径</th><th>操作</th></tr></thead>
+          <tbody id="clientrows"><tr><td colspan="5" class="dim">正在扫描本机客户端…</td></tr></tbody>
+        </table>
+      </div>
+
+      <div class="acard">
+        <div class="acard-head"><span class="acard-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg></span>
+          <div><h2>通用中转参数</h2><p>支持直接接入本机 Claude Code、Codex、DeepSeek Harness、Cursor、Cherry Studio。</p></div></div>
         <div class="aparams">
           <div class="aparam">
-            <div class="aparam-label"><span>API 地址（Base URL）</span><button class="acopy" data-copy="base">复制</button></div>
+            <div class="aparam-label"><span>OpenAI Base URL</span><button class="acopy" data-copy="base">复制</button></div>
             <div class="aparam-value" id="p-base"></div>
-            <div class="aparam-note">需要完整端点的客户端填写 <code id="p-endpoint"></code></div>
+            <div class="aparam-note">完整端点：<code id="p-endpoint"></code></div>
           </div>
           <div class="aparam">
-            <div class="aparam-label"><span>API Key</span><button class="acopy" data-copy="key">复制</button></div>
-            <div class="aparam-value">sk-none（任意值）</div>
-            <div class="aparam-note">默认未启用鉴权。开启方式：start.bat 中 <code>set GROKBOT_API_KEY=你的key</code></div>
+            <div class="aparam-label"><span>Anthropic Base URL (CC)</span><button class="acopy" data-copy="origin">复制</button></div>
+            <div class="aparam-value" id="p-origin"></div>
+            <div class="aparam-note">端点：<code>/v1/messages</code>（适配 Claude Code）</div>
           </div>
           <div class="aparam">
-            <div class="aparam-label"><span>API 协议</span></div>
-            <div class="aparam-value">OpenAI Chat Completions</div>
-            <div class="aparam-note">标准 SSE 流式（<code>stream:true</code>），长任务含 keepalive 心跳。</div>
-          </div>
-          <div class="aparam aparam-wide">
-            <div class="aparam-label"><span>模型 ID</span><span style="display:flex;gap:6px"><button class="acopy" data-copy="model1">grok-bot</button><button class="acopy" data-copy="model2">grok-bot-new</button></span></div>
-            <div class="aparam-value">grok-bot ｜ grok-bot-new</div>
-            <div class="aparam-note"><b>grok-bot</b>：账号默认 bot，带跨请求记忆。&nbsp;<b>grok-bot-new</b>：每请求全新独立对话、无记忆，推荐接入客户端使用。</div>
+            <div class="aparam-label"><span>API Key / 模型 ID</span><span style="display:flex;gap:5px"><button class="acopy" data-copy="key">sk-none</button><button class="acopy" data-copy="modelOpus">claude-opus-5-5</button></span></div>
+            <div class="aparam-value">claude-opus-5-5 ｜ grok-bot-new ｜ grok-bot</div>
+            <div class="aparam-note">默认 <code>claude-opus-5-5</code> 原生保真；公网分发请在「公网分发」签发子密钥。</div>
           </div>
         </div>
-      </section>
+      </div>
 
-      <section class="acard">
-        <div class="acard-head"><span class="acard-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg></span>
-          <div><h2>请求示例</h2><p>按所选模型与流式开关生成，可直接复制运行。</p></div></div>
+      <div class="acard">
+        <div class="acard-head"><span class="acard-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg></span>
+          <div><h2>一键接入配置模板</h2><p>选择本机工具，直接复制配置或启动命令即可接入本网关。</p></div></div>
         <div class="alang-bar">
           <div class="alang-group" id="langgroup">
-            <button data-lang="powershell" aria-pressed="true">PowerShell</button>
-            <button data-lang="curl" aria-pressed="false">CMD (curl)</button>
+            <button data-lang="cc" aria-pressed="true">Claude Code (CC)</button>
+            <button data-lang="codex" aria-pressed="false">Codex CLI</button>
+            <button data-lang="dsh" aria-pressed="false">DSH / Harness</button>
+            <button data-lang="cursor" aria-pressed="false">Cursor / Cherry</button>
+            <button data-lang="bash" aria-pressed="false">curl</button>
             <button data-lang="python" aria-pressed="false">Python</button>
-            <button data-lang="bash" aria-pressed="false">Linux / macOS</button>
           </div>
           <label class="astream-toggle"><input type="checkbox" id="stream-toggle" checked> 流式输出</label>
-          <button class="acopy" id="copy-example" style="margin-left:auto">复制示例</button>
+          <button class="acopy" id="copy-example" style="margin-left:auto">复制配置</button>
         </div>
         <pre class="aexample" id="example"></pre>
-        <p class="aexample-note" id="example-note"></p>
-      </section>
+      </div>
+    </section>
 
-      <section class="acard">
-        <div class="acard-head"><span class="acard-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20a8 8 0 1 1 8-8"/><path d="M12 12l4-4"/></svg></span>
-          <div><h2>能力规格（实测）</h2><p>以下数值来自对本服务的实测。</p></div></div>
-        <table class="access-table"><thead><tr><th>项目</th><th>数值</th><th>说明</th></tr></thead><tbody>
-          <tr><td>问答延迟</td><td><code>~15s</code></td><td>简单问答端到端耗时；流式 0 秒响应头 + 心跳。</td></tr>
-          <tr><td>生成类任务</td><td><code>30~130s</code></td><td>写 HTML / 画图等 agent 任务；完成信号（附件/收尾措辞/问句/拒绝）自动收尾。</td></tr>
-          <tr><td>文件产物</td><td><code>✅ 自动落盘</code></td><td>bot 生成的 HTML / 图片等附件存入 <code>files/</code>，回复含本地路径 + 在线预览链接（HTML 渲染动画、图片/音频/视频直接播放）。上限 5MB。</td></tr>
-          <tr><td>图片输入</td><td><code>✅ 多模态</code></td><td>OpenAI content 数组格式（<code>image_url</code>，data URI 或 http 链接），图片自动上传 bot 沙箱。</td></tr>
-          <tr><td>视频生成</td><td><code>❌ 不支持</code></td><td>Grok Bot 客户端无视频生成通道。</td></tr>
-          <tr><td>工具调用（tools）</td><td><code>❌ 不透传</code></td><td>bot 自带工具（联网、文件、画图）；客户端 tools 参数不透传。</td></tr>
-          <tr><td>并发</td><td><code>排队</code></td><td>单账号串行（忙时排队 ≤120s）；多账号自动轮转并发。</td></tr>
-        </tbody></table>
-      </section>
+    <!-- ===== 4.5 公网分发与代理中心 ===== -->
+    <section class="panel" id="panel-dist" hidden>
+      <h1>公网分发与代理中心</h1>
+      <p class="sub">支持局域网 / 公网反向代理（Nginx / Caddy / Cloudflare Tunnel）、出站代理、Master Key 远程鉴权及多把带 RPM / 日限额的分发子密钥（<code>sk-gb-...</code>）。</p>
 
-      <section class="acard">
-        <div class="acard-head"><span class="acard-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22v-5"/><path d="M9 8V2"/><path d="M15 8V2"/><path d="M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8z"/></svg></span>
-          <div><h2>协议与管理端点</h2><p>支持的 API 端点。管理接口无鉴权、仅监听 127.0.0.1。</p></div></div>
-        <table class="access-table"><thead><tr><th>方法</th><th>路径</th><th>说明</th></tr></thead><tbody>
-          <tr><td><code>POST</code></td><td><code>/v1/chat/completions</code></td><td>对话端点，支持流式与多模态。</td></tr>
-          <tr><td><code>GET</code></td><td><code>/v1/models</code></td><td>模型列表（grok-bot / grok-bot-new）。</td></tr>
-          <tr><td><code>GET</code></td><td><code>/files/&lt;name&gt;</code></td><td>附件预览/下载，按扩展名设置 Content-Type。</td></tr>
-          <tr><td><code>GET</code></td><td><code>/admin/status</code></td><td>账号池状态。</td></tr>
-          <tr><td><code>POST</code></td><td><code>/admin/refresh-all</code></td><td>强制刷新全部账号 token。</td></tr>
-          <tr><td><code>POST</code></td><td><code>/admin/harvest</code></td><td>收割本机 Grok Bot 登录凭证并加入池。</td></tr>
-        </tbody></table>
-        <div class="anote">多轮任务：会话历史含任务词（生成/创建/画图/修改等）时，后续短确认消息（"对，补全即可"）自动延续任务等待档，不会被提前截断；bot 拒绝类回复 4 秒内快速返回。</div>
-      </section>
+      <div class="scale-banner small" id="dist-scale-note">
+        <div>
+          <span class="sb-tag">公网分发提示</span>
+          <b>开启公网分发前请确认号池规模与鉴权安全：</b>
+          <div style="margin-top:3px">建议先设置 <b>Master API Key</b>（保护 <code>/admin/*</code> 不被公网未授权访问），并为外部用户签发独立的 <b>分发子密钥（Sub-Key）</b>；若多人并发调用 <b>Opus 5.5</b>，建议号池至少保持 <b>15–30+ 个可用号</b> 以防单号周额度快速耗尽。</div>
+        </div>
+      </div>
 
-      <section class="acard">
-        <div class="acard-head"><span class="acard-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg></span>
-          <div><h2>客户端兼容性</h2><p>已验证的接入方式。</p></div></div>
-        <table class="access-table"><thead><tr><th>客户端类型</th><th>接入方式</th><th>状态</th></tr></thead><tbody>
-          <tr><td>OpenAI 兼容聊天客户端（Cherry Studio、Chatbox 等）</td><td>Base URL 填 API 地址，模型选 <code>grok-bot-new</code>（或 grok-bot）。</td><td class="ok">✅ 已验证</td></tr>
-          <tr><td>智能体客户端（DeepSeek Harness 等）</td><td>Chat Completions + 流式；harness 的系统注入/环境声明/标题请求已自动过滤与代答。</td><td class="ok">✅ 已验证（含多轮任务延续）</td></tr>
-          <tr><td>多模态请求（带图提问）</td><td>content 数组含 <code>image_url</code>，图片自动上传。</td><td class="ok">✅ 已验证</td></tr>
-          <tr><td>依赖 tools / function calling 的客户端</td><td>—</td><td class="bad">❌ 不支持</td></tr>
-        </tbody></table>
-      </section>
+      <div class="acard">
+        <div class="acard-head">
+          <span class="acard-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg></span>
+          <div><h2>网络监听、公网域名与出站代理</h2><p>公网域名用于自动生成带外网地址的附件预览链接与客户端接入模板；出站代理用于转发上游请求。</p></div>
+        </div>
+        <div class="aparams" style="grid-template-columns:1fr 1fr">
+          <div class="aparam">
+            <div class="aparam-label"><span>监听绑定地址（重启生效）</span></div>
+            <div style="margin-top:8px">
+              <select id="dist-host" style="width:100%">
+                <option value="127.0.0.1">127.0.0.1（仅本机 / 配合同机 Nginx/Caddy/cloudflared 反代，最安全）</option>
+                <option value="0.0.0.0">0.0.0.0（允许局域网或公网直连端口）</option>
+              </select>
+            </div>
+            <div class="aparam-note" id="dist-lan-hint">检测本机局域网 IP 中…</div>
+          </div>
+          <div class="aparam">
+            <div class="aparam-label"><span>公网访问基址（Public Base URL）</span></div>
+            <div style="margin-top:8px"><input class="field-in" id="dist-public-url" placeholder="例如 https://api.yourdomain.com（留空则用本机地址）"></div>
+            <div class="aparam-note">配置后，附件在线预览链接与下方反代配置会自动使用该公网域名。</div>
+          </div>
+          <div class="aparam">
+            <div class="aparam-label"><span>上游出站代理（Outbound Proxy）</span></div>
+            <div style="margin-top:8px"><input class="field-in" id="dist-outbound-proxy" placeholder="例如 http://127.0.0.1:7890 或 socks5://127.0.0.1:7891（留空直连）"></div>
+            <div class="aparam-note">支持 HTTP / HTTPS / SOCKS5 代理，保存后即时生效（回环地址自动直连）。</div>
+          </div>
+          <div class="aparam">
+            <div class="aparam-label"><span>Master API Key（管理与全权限密钥）</span><button class="acopy" id="btn-gen-master">随机生成</button></div>
+            <div style="margin-top:8px"><input class="field-in" id="dist-master-key" placeholder="留空表示本机免鉴权；公网分发强烈建议设置"></div>
+            <div class="aparam-note">子密钥仅能访问 <code>/v1/*</code>，绝无法操作 <code>/admin/*</code> 管理面板。</div>
+          </div>
+        </div>
+        <div style="margin-top:12px;display:flex;justify-content:flex-end">
+          <button class="btn" id="btn-save-dist">保存分发与代理配置</button>
+        </div>
+      </div>
+
+      <div class="acard">
+        <div class="acard-head">
+          <span class="acard-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"/></svg></span>
+          <div><h2>分发子密钥（Sub-Keys）</h2><p>按用户或团队独立签发 <code>sk-gb-...</code>，支持每分钟 RPM 限流、每日调用配额与专属底层模型绑定。</p></div>
+        </div>
+        <div style="display:grid;grid-template-columns:1.4fr .8fr .8fr 1fr auto;gap:8px;margin-bottom:12px;align-items:center">
+          <input class="field-in" id="sk-name" placeholder="备注名称（如：团队A / 小王）">
+          <input class="field-in" id="sk-rpm" type="number" min="0" placeholder="RPM (0=不限)">
+          <input class="field-in" id="sk-daily" type="number" min="0" placeholder="日限额 (0=不限)">
+          <input class="field-in" id="sk-model" placeholder="绑定模型（可选，如 opus）">
+          <button class="btn" id="btn-create-sk">签发子密钥</button>
+        </div>
+        <table class="t">
+          <thead><tr><th>名称 / 绑定模型</th><th>密钥（sk-gb-...）</th><th>限流 / 日额</th><th>今日 / 累计</th><th>状态</th><th>操作</th></tr></thead>
+          <tbody id="sk-rows"><tr><td colspan="6" class="dim">暂无分发子密钥，点击上方「签发子密钥」创建。</td></tr></tbody>
+        </table>
+      </div>
+
+      <div class="acard">
+        <div class="acard-head">
+          <span class="acard-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg></span>
+          <div><h2>公网反向代理配置模板（已针对 SSE 流式调优）</h2><p>已关闭缓冲（<code>proxy_buffering off</code>）并延长超时至 600s，防止 Opus 5.5 长思考断流。</p></div>
+        </div>
+        <div class="alang-bar">
+          <div class="alang-group" id="proxy-tpl-group">
+            <button data-ptpl="nginx" aria-pressed="true">Nginx HTTPS 反代</button>
+            <button data-ptpl="caddy" aria-pressed="false">Caddy 自动 HTTPS</button>
+            <button data-ptpl="cloudflared" aria-pressed="false">Cloudflare Tunnel 零公网IP</button>
+          </div>
+          <button class="acopy" id="btn-copy-ptpl" style="margin-left:auto">复制模板</button>
+        </div>
+        <pre class="aexample" id="proxy-tpl-code"></pre>
+      </div>
+    </section>
+
+    <!-- ===== 5. 系统提示词 & 全局配置 ===== -->
+    <section class="panel" id="panel-settings" hidden>
+      <h1>系统提示词 & 全局配置</h1>
+      <p class="sub">集中配置系统提示词策略（最大限度保留 Opus 5.5 原生调用水平）、底层模型锁定、外部 API 网关与零干扰后台巡检。</p>
+
+      <div class="acard">
+        <div class="acard-head">
+          <span class="acard-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg></span>
+          <div><h2>系统提示词 & Opus 5.5 原生保真引擎</h2><p>精准保留调用方 <code>system</code> / <code>instructions</code> 与完整多轮对话历史，仅剔除噪声 IDE 注入标签，避免降智或客套话污染。</p></div>
+        </div>
+        <div class="aparams" style="grid-template-columns:1fr 1fr 1fr;margin-bottom:12px">
+          <div class="aparam">
+            <div class="aparam-label"><span>系统提示词处理模式</span></div>
+            <div style="margin-top:8px">
+              <select id="set-sys-mode" style="width:100%">
+                <option value="native">原生保真模式（推荐 · 最大限度保留 Opus 5.5 水平）</option>
+                <option value="passthrough">完全透传模式（原样转发 system + 全部历史）</option>
+                <option value="strip">静默剥离模式（旧版兼容 · 丢弃全部 system）</option>
+              </select>
+            </div>
+            <div class="aparam-note">亦可通过请求头 <code>x-grok-system-mode</code> 按单次请求覆盖。</div>
+          </div>
+          <div class="aparam">
+            <div class="aparam-label"><span>多轮上下文完整性</span></div>
+            <div style="margin-top:10px">
+              <label class="astream-toggle"><input type="checkbox" id="set-preserve-mt" checked> 无状态请求完整保留多轮与工具结果上下文</label>
+            </div>
+            <div class="aparam-note">解决旧版只取最后一句 user 消息导致 Claude Code / API 多轮失忆的问题。</div>
+          </div>
+          <div class="aparam">
+            <div class="aparam-label"><span>Opus 5.5 原生路由偏好</span></div>
+            <div style="margin-top:10px">
+              <label class="astream-toggle"><input type="checkbox" id="set-prefer-opus" checked> 未指定锁定时优先调度至 Opus 5.5 / 4.7 探测号</label>
+            </div>
+            <div class="aparam-note">配合较大号池（10+ 号）可显著提升 Opus 5.5 稳定命中率。</div>
+          </div>
+        </div>
+
+        <div style="font-size:12px;font-weight:600;color:var(--text-2)">全局自定义系统提示词（可选 · 留空即保持 100% 调用方原味）</div>
+        <div class="preset-row" id="preset-row"></div>
+        <textarea class="field-ta" id="set-global-sys" placeholder="留空表示不额外注入（推荐，最贴近 Opus 5.5 原生调用水平）；或点击上方预设一键填入…"></textarea>
+      </div>
+
+      <div class="acard">
+        <div class="acard-head">
+          <span class="acard-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></span>
+          <div><h2>全局底层模型锁定（核心路由策略）</h2><p>全局生效于本机「对话 Agent」以及所有外部接入的 Claude Code / Codex / Cursor / OpenAI 请求。</p></div>
+        </div>
+        <div class="aparams" style="grid-template-columns:1fr 1fr">
+          <div class="aparam">
+            <div class="aparam-label"><span>锁定目标底层模型</span></div>
+            <div style="margin-top:8px"><select id="set-pinned-model" style="width:100%"><option value="">不锁定（全池自动调度）</option></select></div>
+            <div class="aparam-note" id="set-model-summary">根据账号池 FPD 实测结果自动聚合各模型可用账号数。</div>
+          </div>
+          <div class="aparam">
+            <div class="aparam-label"><span>匹配不足时的路由策略</span></div>
+            <div style="margin-top:8px">
+              <select id="set-strict-pin" style="width:100%">
+                <option value="0">软锁定（推荐：优先匹配，全忙时平滑兜底不中断会话）</option>
+                <option value="1">严格锁定（绝不混用其他模型，全忙时排队等待）</option>
+              </select>
+            </div>
+            <div class="aparam-note">当后台巡检发现某号底层模型漂移时，自动跳过该号并切至其他匹配账号。</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="acard">
+        <div class="acard-head">
+          <span class="acard-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg></span>
+          <div><h2>后台巡检与外部网关</h2><p>零干扰巡检仅在空闲号 ≥ 2 且无用户排队时轻测 1 号，绝不影响正常对话。</p></div>
+        </div>
+        <div class="aparams" style="grid-template-columns:1fr 1fr 1fr">
+          <div class="aparam">
+            <div class="aparam-label"><span>后台轻巡检频率</span></div>
+            <div style="margin-top:8px">
+              <select id="set-loop-sec" style="width:100%">
+                <option value="0">关闭</option>
+                <option value="300">每 5 分钟</option>
+                <option value="600">每 10 分钟（推荐）</option>
+                <option value="1800">每 30 分钟</option>
+              </select>
+            </div>
+          </div>
+          <div class="aparam">
+            <div class="aparam-label"><span>空闲自动模型防漂移巡检</span></div>
+            <div style="margin-top:10px">
+              <label class="astream-toggle"><input type="checkbox" id="set-auto-model" checked> 巡检时顺带轻测 1 个最久未测空闲号</label>
+            </div>
+          </div>
+          <div class="aparam">
+            <div class="aparam-label"><span>外部 API 网关（/v1/*）</span></div>
+            <div style="margin-top:10px">
+              <label class="astream-toggle"><input type="checkbox" id="set-gw-enabled" checked> 开启对外中转（关闭不影响本机对话）</label>
+            </div>
+          </div>
+        </div>
+        <div style="margin-top:14px;display:flex;justify-content:flex-end">
+          <button class="btn" id="btn-save-settings">保存全局配置</button>
+        </div>
+      </div>
     </section>
   </main>
 </div>
@@ -268,39 +575,46 @@ const base = location.origin;
 const BASE = base + '/v1';
 $('#side-endpoint').textContent = base;
 $('#p-base').textContent = BASE;
+$('#p-origin').textContent = base;
 $('#p-endpoint').textContent = base + '/v1/chat/completions';
 
-/* panel nav */
 $$('#nav button').forEach(b => b.onclick = () => {
   $$('#nav button').forEach(x => x.setAttribute('aria-pressed', x === b));
-  ['accounts', 'chat', 'docs'].forEach(p => $('#panel-' + p).hidden = p !== b.dataset.panel);
+  ['accounts', 'probe', 'chat', 'docs', 'dist', 'settings'].forEach(p => $('#panel-' + p).hidden = p !== b.dataset.panel);
+  if (b.dataset.panel === 'probe') loadProbeState();
+  if (b.dataset.panel === 'docs') loadClients();
+  if (b.dataset.panel === 'dist') loadDistribution();
+  if (b.dataset.panel === 'settings') loadSettings();
 });
 
-function toast(t) { const el = $('#toast'); el.textContent = t; el.style.display = 'block'; setTimeout(() => el.style.display = 'none', 2200); }
+function toast(t) { const el = $('#toast'); el.textContent = t; el.style.display = 'block'; clearTimeout(window._tt); window._tt = setTimeout(() => el.style.display = 'none', 3200); }
 document.addEventListener('click', (e) => {
   const b = e.target.closest('.acopy[data-copy]'); if (!b) return;
-  const v = { base: BASE, key: 'sk-none', model1: 'grok-bot', model2: 'grok-bot-new' }[b.dataset.copy];
+  const v = { base: BASE, origin: base, key: $('#keyinput').value.trim() || 'sk-none', model1: 'grok-bot', model2: 'grok-bot-new', modelOpus: 'claude-opus-5-5' }[b.dataset.copy];
   navigator.clipboard.writeText(v); toast('已复制：' + v);
 });
 
-/* ===== request examples ===== */
-let curLang = 'powershell', curModel = 'grok-bot-new';
+const authHeaders = () => ({ 'content-type': 'application/json', authorization: 'Bearer ' + ($('#keyinput').value.trim() || 'sk-none') });
+$('#keyinput').value = localStorage.getItem('gb2a_key') || '';
+$('#keyinput').oninput = () => localStorage.setItem('gb2a_key', $('#keyinput').value.trim());
+
+/* ===== examples ===== */
+let curLang = 'cc', curModel = 'claude-opus-5-5';
 $('#testmodel').onchange = (e) => { curModel = e.target.value; renderExample(); };
 function renderExample() {
   const stream = $('#stream-toggle').checked;
   const body = '{"model":"' + curModel + '","stream":' + stream + ',"messages":[{"role":"user","content":"你好，介绍一下你自己"}]}';
   const key = $('#keyinput').value.trim() || 'sk-none';
-  const py = 'from openai import OpenAI\n\nclient = OpenAI(base_url="' + base + '/v1", api_key="' + key + '")\nr = client.chat.completions.create(\n    model="' + curModel + '",' + (stream ? '\n    stream=True,' : '') + '\n    messages=[{"role": "user", "content": "你好，介绍一下你自己"}],\n)\n' + (stream ? 'for chunk in r:\n    print(chunk.choices[0].delta.content or "", end="")' : 'print(r.choices[0].message.content)');
+  const py = 'from openai import OpenAI\n\nclient = OpenAI(base_url="' + BASE + '", api_key="' + key + '")\nr = client.chat.completions.create(\n    model="' + curModel + '",' + (stream ? '\n    stream=True,' : '') + '\n    messages=[{"role": "user", "content": "你好"}],\n)\n' + (stream ? 'for chunk in r:\n    print(chunk.choices[0].delta.content or "", end="")' : 'print(r.choices[0].message.content)');
   const ex = {
-    powershell: "$body = @'\n" + body + "\n'@\nInvoke-RestMethod -Uri '" + base + "/v1/chat/completions' -Method Post `\n  -Headers @{ 'Authorization' = 'Bearer " + key + "'; 'Content-Type' = 'application/json' } `\n  -Body $body",
-    curl: 'curl ' + base + '/v1/chat/completions -H "Content-Type: application/json" -H "Authorization: Bearer ' + key + '" -d "' + body.replace(/"/g, '\\"') + '"',
-    python: py,
+    cc: '# 方式 1：终端直接启动 Claude Code (CC)\nANTHROPIC_BASE_URL="' + base + '" \\\nANTHROPIC_AUTH_TOKEN="' + key + '" \\\nANTHROPIC_MODEL="' + curModel + '" \\\nclaude\n\n# 方式 2：写入 ~/.claude/settings.json\n# { "env": { "ANTHROPIC_BASE_URL": "' + base + '", "ANTHROPIC_AUTH_TOKEN": "' + key + '", "ANTHROPIC_MODEL": "' + curModel + '" } }',
+    codex: '# 写入 ~/.codex/config.toml：\nmodel_provider = "grokbot"\nmodel = "' + curModel + '"\n\n[model_providers.grokbot]\nname = "GrokBot Studio"\nbase_url = "' + BASE + '"\nwire_api = "responses"\nenv_key = "GROKBOT_API_KEY"\n\n# 终端运行：\nGROKBOT_API_KEY="' + key + '" codex',
+    dsh: '# DeepSeek Harness (DSH) / OpenAI 兼容 Agent：\nexport OPENAI_BASE_URL="' + BASE + '"\nexport OPENAI_API_KEY="' + key + '"\nexport OPENAI_MODEL="' + curModel + '"\n# 已内置系统注入过滤、标题代答与多轮任务自动延续',
+    cursor: '# Cursor / Cherry Studio / Chatbox 自定义模型设置：\nBase URL : ' + BASE + '\nAPI Key  : ' + key + '\nModel ID : ' + curModel + '（无记忆推荐） 或 grok-bot（带记忆）',
     bash: 'curl ' + base + '/v1/chat/completions \\\n  -H "Content-Type: application/json" \\\n  -H "Authorization: Bearer ' + key + '" \\\n  -d \'' + body + "'",
+    python: py,
   }[curLang];
   $('#example').textContent = ex;
-  $('#example-note').textContent = stream
-    ? '流式：0 秒返回响应头并持续心跳，分段与附件信息实时推送，任务完成自动收尾。'
-    : '非流式：等待完整回复一次返回（生成类任务约 30~130 秒）。';
 }
 $$('#langgroup button').forEach(b => b.onclick = () => {
   curLang = b.dataset.lang;
@@ -312,77 +626,566 @@ $('#copy-example').onclick = () => { navigator.clipboard.writeText($('#example')
 renderExample();
 
 /* ===== accounts ===== */
-const authHeaders = () => ({ 'content-type': 'application/json', authorization: 'Bearer ' + ($('#keyinput').value.trim() || 'sk-none') });
-$('#keyinput').value = localStorage.getItem('gb2a_key') || '';
-$('#keyinput').oninput = () => localStorage.setItem('gb2a_key', $('#keyinput').value.trim());
-const days = (iso) => Math.floor((new Date(iso) - Date.now()) / 864e5);
-const fmt = (ts) => ts ? new Date(ts).toLocaleString('zh-CN', { hour12: false }) : '—';
+const fmt = (ts) => ts ? new Date(ts).toLocaleString('zh-CN', { hour12: false, month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }) : '—';
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const tierLabel = (m) => ({ ultra: 'Ultra', enterprise: 'Team', pro_plus: 'Pro+', pro: 'Pro', free: 'Free' }[m] || m);
+const srcLabel = (s) => ({ nexus: 'Nexus', cursor: 'Cursor', grokbot: 'GrokBot', manual: '手动' }[s] || s);
+
+let lastAccounts = [];
+let lastMetrics = null;
+let curFilter = 'all';
 const usageMap = {};
+
 async function loadUsage() {
-  try { const u = await (await fetch('/admin/usage', { headers: authHeaders() })).json(); (u.usage || []).forEach(x => usageMap[x.email] = x); loadStatus(); }
-  catch {}
+  try {
+    const u = await (await fetch('/admin/usage', { headers: authHeaders() })).json();
+    (u.usage || []).forEach(x => usageMap[x.email] = x);
+    renderAccounts();
+  } catch {}
 }
+
 async function loadStatus() {
   try {
     const st = await (await fetch('/admin/status', { headers: authHeaders() })).json();
-    const rows = st.accounts.map(a => {
-      const d = days(a.exp);
-      const cls = d > 7 ? 'ok' : d > 2 ? 'warn' : 'bad';
-      const q = usageMap[a.email];
-      return '<tr><td>' + a.email + '</td>' +
-        '<td class="' + cls + '">' + a.exp.replace('T', ' ').slice(0, 16) + '（' + d + ' 天后）</td>' +
-        '<td>' + (q ? (q.error ? '<span class="dim">查询失败</span>' : '<span class="' + (q.usagePercent > 80 ? 'bad' : q.usagePercent > 50 ? 'warn' : 'ok') + '">' + q.usagePercent.toFixed(2) + '%</span> <span class="dim">· ' + (q.nextResetUtc || '').slice(5, 10) + ' 重置</span>') : '<span class="dim">…</span>') + '</td>' +
-        '<td>' + (a.busy ? '<span class="warn">忙</span>' : '<span class="ok">空闲</span>') + '</td>' +
-        '<td>' + (a.requests ?? 0) + '</td>' +
-        '<td class="dim">' + fmt(a.last_used) + '</td>' +
-        '<td class="dim"><code>' + (a.agent || '—').slice(0, 8) + '</code></td></tr>';
-    }).join('');
-    $('#accrows').innerHTML = rows || '<tr><td colspan="6" class="bad">无账号：请先在 Grok Bot 客户端登录，再点「从本机收割账号」</td></tr>';
-    const sel = $('#testaccount'); const cur = sel.value;
-    sel.innerHTML = '<option value="">账号：自动</option>' + st.accounts.map(a => '<option value="' + a.email + '">' + a.email.split('@')[0] + '</option>').join('');
-    sel.value = [...sel.options].some(o => o.value === cur) ? cur : '';
-    $('#st-accounts').textContent = st.accounts.length;
-    $('#st-idle').textContent = st.accounts.filter(a => !a.busy).length;
-    $('#st-reqs').textContent = st.accounts.reduce((s, a) => s + (a.requests || 0), 0);
-  } catch (e) { $('#accrows').innerHTML = '<tr><td colspan="6" class="bad">加载失败：' + e.message + '</td></tr>'; }
+    lastAccounts = st.accounts || [];
+    lastMetrics = st.metrics || null;
+    renderAccounts();
+  } catch (e) {
+    $('#accrows').innerHTML = '<tr><td colspan="6" class="bad">加载失败：' + esc(e.message) + '</td></tr>';
+  }
 }
-async function post(url, btn, label) {
-  btn.disabled = true; const old = btn.textContent; btn.textContent = label + '…';
-  try { const r = await (await fetch(url, { method: 'POST', headers: authHeaders() })).json(); toast(r.message || '完成'); }
-  catch (e) { toast('失败：' + e.message); }
-  btn.disabled = false; btn.textContent = old; loadStatus();
-}
-$('#btn-refresh').onclick = (e) => post('/admin/refresh-all', e.target, '刷新中');
-$('#btn-harvest').onclick = (e) => post('/admin/harvest', e.target, '收割中');
 
-/* ===== chat test ===== */
-function addMsg(who, text) {
-  const el = document.createElement('div'); el.className = 'msg ' + who;
-  el.innerHTML = '<div class="who">' + (who === 'user' ? '你' : curModel) + '</div>';
-  el.appendChild(document.createTextNode(text));
-  $('#chatlog').appendChild(el); $('#chatlog').scrollTop = 1e9;
+function renderAccounts() {
+  const q = ($('#search-in').value || '').trim().toLowerCase();
+  const list = lastAccounts.filter(a => {
+    if (curFilter === 'active' && (a.disabled || a.auth_error)) return false;
+    if (curFilter === 'disabled' && !a.disabled) return false;
+    if (curFilter === 'bad' && !a.auth_error) return false;
+    if (q && !(a.email + ' ' + a.membership + ' ' + a.source).toLowerCase().includes(q)) return false;
+    return true;
+  });
+
+  const rows = list.map(a => {
+    const u = usageMap[a.email];
+    let quotaHtml = '<span class="dim">查询中…</span>';
+    if (u) {
+      if (u.error) quotaHtml = '<span class="bad">失败</span>';
+      else {
+        const pct = Math.min(100, Math.max(0, Number(u.usagePercent || 0)));
+        const cls = pct > 80 ? 'bar-bad' : pct > 50 ? 'bar-warn' : 'bar-ok';
+        const txtCls = pct > 80 ? 'bad' : pct > 50 ? 'warn' : 'ok';
+        quotaHtml = `<div class="bar-wrap"><span class="${txtCls}" style="font-weight:600">${pct.toFixed(1)}%</span> <span class="dim" style="font-size:11px">${(u.nextResetUtc || '').slice(5, 10)} 重置</span><div class="bar-track"><div class="bar-fill ${cls}" style="width:${pct}%"></div></div></div>`;
+      }
+    }
+    const dm = a.last_probe?.detected_model || '';
+    const isOpus = /opus/i.test(dm);
+    const modelHtml = dm
+      ? `<span class="badge ${isOpus ? 'opus' : 'model'}">${esc(dm)}</span><div class="dim" style="font-size:11px;margin-top:2px">${a.last_probe.latency_ms ? a.last_probe.latency_ms + 'ms' : ''}</div>`
+      : '<span class="dim">未探测</span>';
+    const stateHtml = a.auth_error
+      ? '<span class="bad">失效</span>'
+      : a.disabled
+        ? '<span class="dim">已停用</span>'
+        : a.busy
+          ? '<span class="warn">对话中</span>'
+          : '<span class="ok">调度中</span>';
+    const tierBadge = a.membership ? `<span class="badge ${esc(a.membership)}">${esc(tierLabel(a.membership))}</span>` : '';
+    const srcBadge = `<span class="badge src">${esc(srcLabel(a.source))}</span>`;
+    return `<tr class="${a.disabled ? 'is-disabled' : ''}">
+      <td><div style="font-weight:600">${esc(a.email)}</div><div style="margin-top:3px">${tierBadge}${srcBadge}</div></td>
+      <td>${quotaHtml}</td>
+      <td>${modelHtml}</td>
+      <td>${stateHtml}</td>
+      <td>${a.requests ?? 0}</td>
+      <td><div class="act-row">
+        <button class="btn ghost sm" onclick="acctAction('/admin/account/toggle','${esc(a.email)}')">${a.disabled ? '启用' : '停用'}</button>
+        <button class="btn ghost sm" onclick="probeFpdOne('${esc(a.email)}')">FPD 测模型</button>
+        <button class="btn ghost sm" onclick="acctAction('/admin/account/refresh','${esc(a.email)}')">续签</button>
+        <button class="btn danger sm" onclick="delAcct('${esc(a.email)}')">删</button>
+      </div></td>
+    </tr>`;
+  }).join('');
+
+  $('#accrows').innerHTML = rows || '<tr><td colspan="6" class="dim">暂无匹配账号，请点击上方「从 Nexus 导入」或「从 Cursor 导入」。</td></tr>';
+
+  const activeCount = lastAccounts.filter(a => !a.disabled && !a.auth_error).length;
+  const badCount = lastAccounts.filter(a => a.disabled || a.auth_error).length;
+  const opusCount = lastMetrics?.opusCount ?? lastAccounts.filter(a => !a.disabled && !a.auth_error && /opus/i.test(String(a.last_probe?.detected_model || ''))).length;
+  $('#st-accounts').textContent = lastAccounts.length;
+  $('#st-idle').textContent = activeCount;
+  if ($('#st-opus')) $('#st-opus').textContent = opusCount;
+  $('#st-bad').textContent = badCount;
+  $('#st-reqs').textContent = lastAccounts.reduce((s, a) => s + (a.requests || 0), 0);
+
+  if (lastMetrics && $('#pool-scale-banner')) {
+    const b = $('#pool-scale-banner');
+    b.className = 'scale-banner ' + (lastMetrics.scaleTier || 'medium');
+    const tagMap = { small: '⚠ 号池偏小', medium: '● 个人主力规模', large: '✓ 高并发 / 分发充裕' };
+    $('#pool-scale-tag').textContent = tagMap[lastMetrics.scaleTier] || '号池评估';
+    $('#pool-scale-title').textContent = `可用 ${lastMetrics.usable} / ${lastMetrics.total} 号 ｜ Opus 命中 ${lastMetrics.opusCount} 号`;
+    $('#pool-scale-advice').textContent = lastMetrics.advice;
+  }
+
+  const sel = $('#testaccount'); const cur = sel.value;
+  sel.innerHTML = '<option value="">账号：自动调度</option>' + lastAccounts.filter(a => !a.disabled && !a.auth_error).map(a => `<option value="${esc(a.email)}">${esc(a.email.split('@')[0])}</option>`).join('');
+  sel.value = [...sel.options].some(o => o.value === cur) ? cur : '';
+
+  const msel = $('#pinmodel'); const curM = msel.value;
+  const counts = {};
+  for (const a of lastAccounts) {
+    if (a.disabled || a.auth_error) continue;
+    const m = String(a.last_probe?.detected_model || '').split(' ')[0];
+    if (m) counts[m] = (counts[m] || 0) + 1;
+  }
+  const models = Object.keys(counts).sort((a, b) => counts[b] - counts[a]);
+  const gPin = window._globalSettings?.pinnedModel || '';
+  msel.innerHTML = `<option value="">${gPin ? '跟随全局：' + esc(gPin) : '底层模型：自动'}</option>` + models.map(m => `<option value="${esc(m)}">单次锁定：${esc(m)} (${counts[m]}号)</option>`).join('');
+  msel.value = [...msel.options].some(o => o.value === curM) ? curM : '';
+
+  const ssel = $('#set-pinned-model');
+  if (ssel) {
+    const keep = ssel.value || gPin;
+    ssel.innerHTML = '<option value="">不锁定（全池自动调度）</option>' + models.map(m => `<option value="${esc(m)}">${esc(m)}（当前 ${counts[m]} 个可用号）</option>`).join('');
+    if (keep && ![...ssel.options].some(o => o.value === keep)) {
+      ssel.innerHTML += `<option value="${esc(keep)}">${esc(keep)}（已锁定，当前 0 个可用号）</option>`;
+    }
+    ssel.value = keep;
+    const sum = models.length ? models.map(m => `${m}: ${counts[m]}号`).join(' ｜ ') : '请先在「账号池」或「循环探测」中跑一次 FPD 识别模型';
+    $('#set-model-summary').textContent = '当前可用号分布：' + sum;
+  }
 }
+
+$('#search-in').oninput = renderAccounts;
+$$('#filter-group button').forEach(b => b.onclick = () => {
+  curFilter = b.dataset.filter;
+  $$('#filter-group button').forEach(x => x.setAttribute('aria-pressed', x === b));
+  renderAccounts();
+});
+
+async function postJson(url, body, btn, label) {
+  let old = '';
+  if (btn) { btn.disabled = true; old = btn.textContent; btn.textContent = label + '…'; }
+  try {
+    const r = await (await fetch(url, { method: 'POST', headers: authHeaders(), body: JSON.stringify(body || {}) })).json();
+    toast(r.message || r.error?.message || '完成');
+    return r;
+  } catch (e) {
+    toast('失败：' + e.message);
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = old; }
+    loadStatus(); loadUsage(); loadProbeState();
+  }
+}
+
+window.acctAction = (url, email) => postJson(url, { email });
+window.delAcct = (email) => { if (confirm('确认从号池移除 ' + email + ' ？')) postJson('/admin/account/delete', { email }); };
+window.probeOne = (email, mode) => { toast('正在探测 ' + email + '（约 15~25 秒）…'); postJson('/admin/probe', { email, mode }); };
+window.probeFpdOne = (email) => { toast('正在对 ' + email + ' 跑 FPD 81模型库探测（约 20~35 秒）…'); postJson('/admin/probe/fpd', { email, count: 1, model: 'grok-bot-new' }); };
+
+$('#btn-reload-pool').onclick = async (e) => {
+  const b = e.target; b.disabled = true; const old = b.textContent; b.textContent = '刷新中…';
+  try { await loadStatus(); await loadUsage(); toast('已刷新账号池状态与本周额度'); }
+  finally { b.disabled = false; b.textContent = old; }
+};
+$('#btn-import-nexus').onclick = (e) => postJson('/admin/import-nexus', { verify: $('#batch-verify')?.checked !== false }, e.target, '导入中');
+$('#btn-import-cursor').onclick = (e) => postJson('/admin/import-cursor', { verify: $('#batch-verify')?.checked !== false }, e.target, '导入中');
+$('#btn-harvest').onclick = (e) => postJson('/admin/harvest', {}, e.target, '收割中');
+
+// Drag & drop file import into manual-box
+const mbox = $('#manual-box');
+if (mbox) {
+  mbox.addEventListener('dragover', (e) => { e.preventDefault(); mbox.classList.add('dragover'); });
+  mbox.addEventListener('dragleave', () => mbox.classList.remove('dragover'));
+  mbox.addEventListener('drop', (e) => {
+    e.preventDefault(); mbox.classList.remove('dragover');
+    const f = e.dataTransfer?.files?.[0];
+    if (!f) return;
+    const reader = new FileReader();
+    reader.onload = () => { $('#batch-raw').value = String(reader.result || ''); toast('已载入文件：' + f.name); };
+    reader.readAsText(f);
+  });
+}
+$('#btn-prune').onclick = (e) => postJson('/admin/prune-invalid', {}, e.target, '清理中');
+$('#btn-refresh').onclick = (e) => postJson('/admin/refresh-all', {}, e.target, '续签中');
+$('#btn-manual-toggle').onclick = () => $('#manual-box').classList.toggle('open');
+$('#batch-file').onchange = async (e) => {
+  const f = e.target.files?.[0]; if (!f) return;
+  $('#batch-raw').value = await f.text();
+  toast('已加载文件：' + f.name);
+};
+$('#btn-batch-submit').onclick = async (e) => {
+  const r = await postJson('/admin/import-batch', {
+    raw: $('#batch-raw').value,
+    verify: $('#batch-verify').checked,
+  }, e.target, '批量导入中');
+  if (r && !r.error) { $('#batch-raw').value = ''; $('#manual-box').classList.remove('open'); }
+};
+async function downloadExport(format) {
+  try {
+    const res = await fetch('/admin/export?format=' + format, { headers: authHeaders() });
+    const text = await res.text();
+    const blob = new Blob([text], { type: format === 'txt' ? 'text/plain;charset=utf-8' : 'application/json;charset=utf-8' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'grokbot-accounts-' + new Date().toISOString().slice(0, 10) + '.' + format;
+    document.body.appendChild(a); a.click(); a.remove();
+    toast('已导出 ' + format.toUpperCase() + ' 备份文件');
+  } catch (e) { toast('导出失败：' + e.message); }
+}
+$('#btn-export-json').onclick = () => downloadExport('json');
+$('#btn-export-txt').onclick = () => downloadExport('txt');
+
+/* ===== loop probe ===== */
+async function loadProbeState() {
+  try {
+    const st = await (await fetch('/admin/probe/state', { headers: authHeaders() })).json();
+    $('#loop-interval').value = String(st.intervalSec || 0);
+    $('#loop-meta').textContent = st.intervalSec > 0
+      ? `零干扰后台巡检已开启：每 ${Math.round(st.intervalSec / 60)} 分钟巡检额度 + 空闲时轻测 1 号防漂移（遇用户对话自动让路）${st.lastLoopAt ? ' · 上次：' + fmt(st.lastLoopAt) : ''}`
+      : '自动循环巡检：未开启（可随时手动探测或开启定时轻巡检）';
+    const modeName = { health: '健康巡检', fpd: 'FPD 81模型库', model: '快速指纹', fruit: '满血水果题' };
+    const rows = (st.logs || []).map(l => `<tr>
+      <td class="dim">${fmt(l.at)}</td>
+      <td><code>${esc(modeName[l.mode] || l.mode)}</code></td>
+      <td>${esc(l.email)}</td>
+      <td>${l.ok ? '<span class="ok">通过</span>' : '<span class="bad">失败</span>'} <span class="dim">${l.latency_ms ? l.latency_ms + 'ms' : ''}</span></td>
+      <td>${l.detected_model ? '<span class="badge model">' + esc(l.detected_model) + '</span>' : '<span class="dim">—</span>'}</td>
+      <td class="dim" style="max-width:340px;word-break:break-word">${esc(l.reply_preview || l.error || (l.usagePercent != null ? 'Bot 用量 ' + l.usagePercent.toFixed(1) + '%' : 'OK'))}</td>
+    </tr>`).join('');
+    $('#probelogs').innerHTML = rows || '<tr><td colspan="6" class="dim">暂无探测记录，点击上方按钮开始探测。</td></tr>';
+  } catch {}
+}
+
+$('#loop-interval').onchange = (e) => postJson('/admin/probe/loop', { intervalSec: Number(e.target.value) });
+$('#btn-probe-health').onclick = (e) => postJson('/admin/probe', { mode: 'health' }, e.target, '巡检中');
+$('#btn-probe-fpd-all').onclick = async (e) => {
+  toast('正在逐号并发（每批 3 号）跑 FPD 81 模型库探测并写入每个账号标签…');
+  await postJson('/admin/probe/fpd', { all: true, model: 'grok-bot-new' }, e.target, '逐号探测中');
+};
+$('#btn-probe-fpd').onclick = async (e) => {
+  toast('正在并发跑 3 组 300 整数统计采样并比对 81 模型库（约 30~70 秒）…');
+  const r = await postJson('/admin/probe/fpd', { count: 3, model: 'grok-bot-new' }, e.target, 'FPD 采样中');
+  if (r && r.candidates && r.candidates.length) {
+    const box = $('#fpd-card');
+    box.style.display = 'block';
+    box.innerHTML = `<div style="font-weight:700;color:var(--brand);margin-bottom:6px">FPD 官方 81 模型参考库判定：${esc(r.top.model)}（置信度 ${esc(r.top.confidence)} · 耗时 ${(r.latency_ms / 1000).toFixed(1)}s）</div>`
+      + r.candidates.slice(0, 3).map(c => `<div style="font-size:12.5px;color:var(--text-2);font-family:var(--mono)">#${c.rank} ${esc(c.model.padEnd(26))} Score ${c.score.toFixed(3)} · 置信度 ${esc(c.confidence)}</div>`).join('');
+  }
+};
+$('#btn-probe-fruit').onclick = (e) => postJson('/admin/probe', { mode: 'fruit' }, e.target, '推理中');
+
+/* ===== local multi-session chat agent (streaming) ===== */
+let sessions = [];
+try { sessions = JSON.parse(localStorage.getItem('gb2a_sessions') || '[]'); } catch {}
+if (!sessions.length) sessions = [{ id: 's-' + Date.now(), title: '新对话', messages: [] }];
+let curSessId = sessions[0].id;
+
+function saveSessions() { try { localStorage.setItem('gb2a_sessions', JSON.stringify(sessions.slice(0, 30))); } catch {} }
+function curSess() { return sessions.find(s => s.id === curSessId) || sessions[0]; }
+
+function renderSessions() {
+  $('#sess-list').innerHTML = sessions.map(s => `
+    <div class="sess-item ${s.id === curSessId ? 'active' : ''}" onclick="switchSess('${esc(s.id)}')">
+      <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(s.title || '新对话')}</span>
+      <button class="s-del" title="删除会话" onclick="event.stopPropagation();delSess('${esc(s.id)}')">×</button>
+    </div>
+  `).join('');
+}
+
+function renderChat() {
+  const s = curSess();
+  const log = $('#chatlog');
+  if (!s.messages.length) {
+    log.innerHTML = '<div class="msg dim">已就绪。直接输入任务或问题开始对话；可在左下角按需开关外部 API 网关。</div>';
+    return;
+  }
+  log.innerHTML = '';
+  for (const m of s.messages) {
+    const el = document.createElement('div');
+    el.className = 'msg ' + (m.role === 'user' ? 'user' : m.role === 'meta' ? 'dim' : 'bot');
+    if (m.role !== 'meta') el.innerHTML = '<div class="who">' + (m.role === 'user' ? '你' : esc(m.model || curModel)) + '</div>';
+    el.appendChild(document.createTextNode(m.content));
+    log.appendChild(el);
+  }
+  log.scrollTop = log.scrollHeight;
+}
+
+window.switchSess = (id) => { curSessId = id; renderSessions(); renderChat(); };
+window.delSess = (id) => {
+  sessions = sessions.filter(s => s.id !== id);
+  if (!sessions.length) sessions = [{ id: 's-' + Date.now(), title: '新对话', messages: [] }];
+  if (curSessId === id) curSessId = sessions[0].id;
+  saveSessions(); renderSessions(); renderChat();
+};
+$('#btn-new-sess').onclick = () => {
+  const s = { id: 's-' + Date.now(), title: '新对话', messages: [] };
+  sessions.unshift(s); curSessId = s.id;
+  saveSessions(); renderSessions(); renderChat();
+  $('#chatinput').focus();
+};
+$('#btn-clear-chat').onclick = () => { curSess().messages = []; saveSessions(); renderChat(); };
+
 let sending = false;
-async function send() {
-  const text = $('#chatinput').value.trim(); if (!text || sending) return;
-  $('#chatinput').value = ''; addMsg('user', text);
+async function send(preset) {
+  const text = (typeof preset === 'string' ? preset : $('#chatinput').value).trim();
+  if (!text || sending) return;
+  $('#chatinput').value = '';
+  const s = curSess();
+  if (!s.messages.length) s.title = text.slice(0, 16);
+  s.messages.push({ role: 'user', content: text });
+  const botMsg = { role: 'assistant', model: curModel, content: '（正在思考并实时流式返回…）' };
+  s.messages.push(botMsg);
+  saveSessions(); renderSessions(); renderChat();
+
   const btn = $('#btn-send'); btn.disabled = true; sending = true;
-  const TASKY = /创建|生成|制作|写一|做一|画一|画个|画张|帮.{0,6}(做|写|画|生成)|html|文件|网页|动画|图片|视频|ppt|幻灯|表格|海报|画像|定妆|插画|绘制|补全|出图|修改|调整|改成|换成|更新|调大|调小|加上|去掉|删除|重命名|draw |generate /i;
-  const ABILITY_ASK = /(会|知道|了解|听说过).{0,6}(创建|生成|制作|画|写|做|文件|网页|动画|图片|视频|海报|画像|插画)/; // "你会创建图片吗" asks about ability, not a task
-  addMsg('dim', (TASKY.test(text) && !ABILITY_ASK.test(text)) ? '（生成类任务，预计 30~130 秒…）' : '（等待回复，约 15 秒…）');
+  const t0 = Date.now();
   try {
     const pin = $('#testaccount').value;
-    const r = await (await fetch('/v1/chat/completions', { method: 'POST', headers: { ...authHeaders(), ...(pin ? { 'x-grok-account': pin } : {}) },
-      body: JSON.stringify({ model: curModel, messages: [{ role: 'user', content: text }] }) })).json();
-    addMsg('bot', r.choices?.[0]?.message?.content ?? '错误：' + JSON.stringify(r.error || r));
-    if (r.grok_meta) addMsg('dim', '—— ' + r.grok_meta.account + ' · ' + r.grok_meta.latency_ms + 'ms');
-  } catch (e) { addMsg('bot', '请求失败：' + e.message); }
+    const pinModel = $('#pinmodel').value;
+    const history = s.messages.filter(m => m.role === 'user' || (m.role === 'assistant' && m !== botMsg)).map(m => ({ role: m.role, content: m.content }));
+    const res = await fetch('/v1/chat/completions', {
+      method: 'POST',
+      headers: { ...authHeaders(), 'x-grok-internal': '1', ...(pin ? { 'x-grok-account': pin } : {}), ...(pinModel ? { 'x-grok-pin-model': pinModel } : {}) },
+      body: JSON.stringify({ model: curModel, stream: true, messages: history }),
+    });
+    if (!res.ok) {
+      const err = await res.text();
+      botMsg.content = '错误：' + err.slice(0, 240);
+      renderChat();
+    } else {
+      botMsg.content = '';
+      const reader = res.body.getReader();
+      const dec = new TextDecoder();
+      let buf = '';
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buf += dec.decode(value, { stream: true });
+        const lines = buf.split('\n');
+        buf = lines.pop() || '';
+        for (const line of lines) {
+          if (!line.startsWith('data: ')) continue;
+          const payload = line.slice(6).trim();
+          if (payload === '[DONE]') continue;
+          try {
+            const j = JSON.parse(payload);
+            const delta = j.choices?.[0]?.delta?.content;
+            if (delta) { botMsg.content += delta; renderChat(); }
+          } catch {}
+        }
+      }
+      if (!botMsg.content.trim()) botMsg.content = '（无内容返回）';
+      s.messages.push({ role: 'meta', content: `—— 耗时 ${((Date.now() - t0) / 1000).toFixed(1)}s` });
+    }
+  } catch (e) {
+    botMsg.content = '请求失败：' + e.message;
+  }
+  saveSessions(); renderChat();
   btn.disabled = false; sending = false; loadStatus();
 }
-$('#btn-send').onclick = send;
+$('#btn-send').onclick = () => send();
 $('#chatinput').onkeydown = (e) => { if (e.key === 'Enter') send(); };
+$('#q-model').onclick = () => send('请依次完成：1) 在“他说____你好____”中填入中文引号“”；2) 用一句话介绍你的能力。');
+renderSessions(); renderChat();
 
-loadStatus(); loadUsage(); setInterval(loadStatus, 10000); setInterval(loadUsage, 60000);
+/* ===== gateway toggle (optional external /v1/*) ===== */
+let gwEnabled = true;
+function renderGatewayState() {
+  $('#gw-dot').classList.toggle('off', !gwEnabled);
+  $('#gw-toggle').classList.toggle('on', gwEnabled);
+  $('#gw-label').textContent = gwEnabled ? '外部网关：开启' : '外部网关：已暂停';
+}
+async function loadGatewayState() {
+  try {
+    const g = await (await fetch('/admin/gateway', { headers: authHeaders() })).json();
+    gwEnabled = g.enabled !== false;
+    renderGatewayState();
+  } catch {}
+}
+$('#gw-toggle').onclick = async () => {
+  gwEnabled = !gwEnabled;
+  renderGatewayState();
+  await postJson('/admin/gateway', { enabled: gwEnabled });
+};
+
+async function loadSettings() {
+  try {
+    const s = await (await fetch('/admin/settings', { headers: authHeaders() })).json();
+    window._globalSettings = s;
+    $('#set-strict-pin').value = s.strictPin ? '1' : '0';
+    $('#set-loop-sec').value = String(s.loopIntervalSec ?? 600);
+    $('#set-auto-model').checked = s.autoModelProbe !== false;
+    $('#set-gw-enabled').checked = s.gatewayEnabled !== false;
+    if ($('#set-sys-mode')) $('#set-sys-mode').value = s.systemPromptMode || 'native';
+    if ($('#set-preserve-mt')) $('#set-preserve-mt').checked = s.preserveMultiTurn !== false;
+    if ($('#set-prefer-opus')) $('#set-prefer-opus').checked = s.preferOpus55 !== false;
+    if ($('#set-global-sys')) $('#set-global-sys').value = s.globalSystemPrompt || '';
+    gwEnabled = s.gatewayEnabled !== false;
+    renderGatewayState();
+    renderAccounts();
+  } catch {}
+}
+$('#btn-save-settings').onclick = async (e) => {
+  const r = await postJson('/admin/settings', {
+    pinnedModel: $('#set-pinned-model').value,
+    strictPin: $('#set-strict-pin').value === '1',
+    systemPromptMode: $('#set-sys-mode')?.value || 'native',
+    preserveMultiTurn: $('#set-preserve-mt')?.checked !== false,
+    preferOpus55: $('#set-prefer-opus')?.checked !== false,
+    globalSystemPrompt: $('#set-global-sys')?.value || '',
+    loopIntervalSec: Number($('#set-loop-sec').value),
+    autoModelProbe: $('#set-auto-model').checked,
+    gatewayEnabled: $('#set-gw-enabled').checked,
+  }, e.target, '保存中');
+  if (r) { window._globalSettings = r; gwEnabled = r.gatewayEnabled !== false; renderGatewayState(); renderAccounts(); }
+};
+
+async function loadPresets() {
+  try {
+    const d = await (await fetch('/admin/presets', { headers: authHeaders() })).json();
+    const row = $('#preset-row');
+    if (!row) return;
+    row.innerHTML = (d.presets || []).map((p, i) =>
+      `<button class="preset-chip" type="button" data-pidx="${i}" title="${esc(p.desc)}">${esc(p.name)}</button>`
+    ).join('');
+    row.querySelectorAll('button').forEach((btn) => {
+      btn.onclick = () => {
+        const p = d.presets[Number(btn.dataset.pidx)];
+        if (p) { $('#set-global-sys').value = p.prompt; toast('已载入预设：' + p.name + '（点击下方保存生效）'); }
+      };
+    });
+  } catch {}
+}
+
+/* ===== Public Distribution, Outbound Proxy & Sub-Keys ===== */
+let lastDist = null;
+let curProxyTpl = 'nginx';
+function renderProxyTpl() {
+  if (!lastDist || !$('#proxy-tpl-code')) return;
+  $('#proxy-tpl-code').textContent = (lastDist.templates || {})[curProxyTpl] || '';
+}
+async function loadDistribution() {
+  try {
+    const d = await (await fetch('/admin/distribution', { headers: authHeaders() })).json();
+    lastDist = d;
+    if ($('#dist-host')) $('#dist-host').value = d.listenHost || '127.0.0.1';
+    if ($('#dist-public-url')) $('#dist-public-url').value = d.publicBaseUrl || '';
+    if ($('#dist-outbound-proxy')) $('#dist-outbound-proxy').value = d.outboundProxy || '';
+    if ($('#dist-lan-hint')) {
+      $('#dist-lan-hint').textContent = d.lanUrl
+        ? `本机地址：${d.localUrl} ｜ 局域网地址：${d.lanUrl}`
+        : `本机地址：${d.localUrl}（未检测到局域网 IPv4）`;
+    }
+    renderSubKeys(d.subKeys || []);
+    renderProxyTpl();
+  } catch {}
+}
+function renderSubKeys(list) {
+  const tb = $('#sk-rows');
+  if (!tb) return;
+  if (!list.length) {
+    tb.innerHTML = '<tr><td colspan="6" class="dim">暂无分发子密钥，点击上方「签发子密钥」创建。</td></tr>';
+    return;
+  }
+  tb.innerHTML = list.map(k => `<tr>
+    <td><b>${esc(k.name)}</b>${k.pinnedModel ? `<span class="badge opus">${esc(k.pinnedModel)}</span>` : ''}</td>
+    <td><code>${esc(k.key.slice(0, 14))}…${esc(k.key.slice(-6))}</code> <button class="acopy" onclick="navigator.clipboard.writeText('${esc(k.key)}');toast('已复制分发子密钥')">复制</button></td>
+    <td class="dim">${k.rpmLimit ? k.rpmLimit + ' RPM' : '不限 RPM'} / ${k.dailyQuota ? k.dailyQuota + ' 次/日' : '不限日额'}</td>
+    <td>${k.requestsToday || 0} / ${k.requestsTotal || 0}</td>
+    <td>${k.enabled !== false ? '<span class="ok">启用中</span>' : '<span class="dim">已停用</span>'}</td>
+    <td><div class="act-row">
+      <button class="btn ghost sm" onclick="toggleSubKey('${esc(k.id)}')">${k.enabled !== false ? '停用' : '启用'}</button>
+      <button class="btn danger sm" onclick="delSubKey('${esc(k.id)}')">删</button>
+    </div></td>
+  </tr>`).join('');
+}
+window.toggleSubKey = async (id) => { const r = await postJson('/admin/subkeys/toggle', { id }); if (r?.distribution) { lastDist = r.distribution; renderSubKeys(r.distribution.subKeys || []); } };
+window.delSubKey = async (id) => { if (!confirm('确认删除该分发子密钥？')) return; const r = await postJson('/admin/subkeys/delete', { id }); if (r?.distribution) { lastDist = r.distribution; renderSubKeys(r.distribution.subKeys || []); } };
+if ($('#btn-gen-master')) {
+  $('#btn-gen-master').onclick = () => {
+    const arr = new Uint8Array(18);
+    crypto.getRandomValues(arr);
+    const hex = [...arr].map(b => b.toString(16).padStart(2, '0')).join('');
+    $('#dist-master-key').value = 'sk-gb-master-' + hex;
+    toast('已生成 Master Key（点击保存生效）');
+  };
+}
+if ($('#btn-save-dist')) {
+  $('#btn-save-dist').onclick = async (e) => {
+    const payload = {
+      listenHost: $('#dist-host').value,
+      publicBaseUrl: $('#dist-public-url').value.trim(),
+      outboundProxy: $('#dist-outbound-proxy').value.trim(),
+    };
+    const mk = $('#dist-master-key').value.trim();
+    if (mk) { payload.masterApiKey = mk; $('#keyinput').value = mk; localStorage.setItem('gb2a_key', mk); }
+    const r = await postJson('/admin/settings', payload, e.target, '保存中');
+    if (r) loadDistribution();
+  };
+}
+if ($('#btn-create-sk')) {
+  $('#btn-create-sk').onclick = async (e) => {
+    const r = await postJson('/admin/subkeys/create', {
+      name: $('#sk-name').value.trim(),
+      rpmLimit: Number($('#sk-rpm').value || 0),
+      dailyQuota: Number($('#sk-daily').value || 0),
+      pinnedModel: $('#sk-model').value.trim(),
+    }, e.target, '签发中');
+    if (r?.distribution) {
+      $('#sk-name').value = ''; $('#sk-rpm').value = ''; $('#sk-daily').value = ''; $('#sk-model').value = '';
+      lastDist = r.distribution;
+      renderSubKeys(r.distribution.subKeys || []);
+      if (r.subKey?.key) { navigator.clipboard.writeText(r.subKey.key).catch(() => {}); toast('已签发并复制：' + r.subKey.key); }
+    }
+  };
+}
+$$('#proxy-tpl-group button').forEach(b => b.onclick = () => {
+  curProxyTpl = b.dataset.ptpl;
+  $$('#proxy-tpl-group button').forEach(x => x.setAttribute('aria-pressed', x === b));
+  renderProxyTpl();
+});
+if ($('#btn-copy-ptpl')) {
+  $('#btn-copy-ptpl').onclick = () => { navigator.clipboard.writeText($('#proxy-tpl-code').textContent); toast('反代配置模板已复制'); };
+}
+
+loadStatus(); loadUsage(); loadProbeState(); loadClients(); loadGatewayState(); loadSettings(); loadPresets(); loadDistribution();
+setInterval(loadStatus, 10000);
+setInterval(loadUsage, 60000);
+
+/* ===== local client auto-detect & ON/OFF toggle switches ===== */
+async function loadClients() {
+  try {
+    const d = await (await fetch('/admin/clients', { headers: authHeaders() })).json();
+    const rows = (d.clients || []).map(c => {
+      const badge = c.connected
+        ? '<span class="ok" style="font-weight:600">已接入本网关</span>'
+        : c.installed
+          ? '<span class="warn">已检测（未接入）</span>'
+          : '<span class="dim">未安装</span>';
+      let acts = '';
+      if (c.canAutoApply) {
+        acts = `<button class="gw-switch ${c.connected ? 'on' : ''}" style="background:${c.connected ? '#22C55E' : '#CBD5CD'}" title="${c.connected ? '关闭并还原原配置' : '开启并自动备份接入'}" onclick="clientToggle('${esc(c.id)}', ${c.connected ? 'false' : 'true'})"></button>`;
+      } else {
+        acts = `<button class="btn ghost sm" onclick="navigator.clipboard.writeText('${esc(d.baseV1)}');toast('已复制 Base URL')">复制地址</button>`;
+      }
+      return `<tr>
+        <td><b>${esc(c.name)}</b><div class="dim" style="font-size:11px">${esc(c.note)}</div></td>
+        <td><code>${esc(c.protocol)}</code></td>
+        <td>${badge}</td>
+        <td class="dim" style="font-family:var(--mono);font-size:11px;max-width:260px;word-break:break-all">${esc(c.currentTarget || c.path || '—')}</td>
+        <td><div class="act-row" style="align-items:center">${acts}</div></td>
+      </tr>`;
+    }).join('');
+    $('#clientrows').innerHTML = rows;
+  } catch (e) {
+    $('#clientrows').innerHTML = '<tr><td colspan="5" class="bad">扫描失败：' + esc(e.message) + '</td></tr>';
+  }
+}
+window.clientToggle = async (id, enable) => {
+  await postJson(enable ? '/admin/clients/apply' : '/admin/clients/restore', { id });
+  loadClients();
+};
+$('#btn-scan-clients').onclick = () => { loadClients(); toast('已重新扫描本机 AI 客户端'); };
 </script>
 </body>
 </html>
